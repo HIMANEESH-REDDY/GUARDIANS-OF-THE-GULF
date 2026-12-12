@@ -1,0 +1,88 @@
+{
+  "scope": "archived optical 80x80 image chips only; no real-time observations",
+  "torch": "2.10.0+cpu",
+  "input_hash_checks": {
+    "holdout.jsonl": {
+      "expected": "8f283a672bc952da6f70f5547dfd8b01bcc709e6bb70036bdac8dc1fc7c903c5",
+      "actual": "8f283a672bc952da6f70f5547dfd8b01bcc709e6bb70036bdac8dc1fc7c903c5"
+    },
+    "train.jsonl": {
+      "expected": "cb1ac608751d996a94b93d33cfeadb4f5ef5740ff9799113ffdea11b6c3268dc",
+      "actual": "cb1ac608751d996a94b93d33cfeadb4f5ef5740ff9799113ffdea11b6c3268dc"
+    }
+  },
+  "sample_count": 804,
+  "torchscript": {
+    "matrix": [
+      [
+        589,
+        0
+      ],
+      [
+        1,
+        214
+      ]
+    ],
+    "n": 804,
+    "accuracy": 0.9987562189054726,
+    "precision": 1,
+    "recall": 0.9953488372093023,
+    "f1": 0.9976689976689976,
+    "fpr": 0
+  },
+  "checkpoint": {
+    "matrix": [
+      [
+        589,
+        0
+      ],
+      [
+        1,
+        214
+      ]
+    ],
+    "n": 804,
+    "accuracy": 0.9987562189054726,
+    "precision": 1,
+    "recall": 0.9953488372093023,
+    "f1": 0.9976689976689976,
+    "fpr": 0
+  },
+  "reported": {
+    "matrix": [
+      [
+        589,
+        0
+      ],
+      [
+        1,
+        214
+      ]
+    ],
+    "n": 804,
+    "accuracy": 0.9987562189054726,
+    "precision": 1,
+    "recall": 0.9953488372093023,
+    "f1": 0.9976689976689976,
+    "fpr": 0
+  },
+  "export_binary_matches_report": 804,
+  "checkpoint_binary_matches_report": 804,
+  "export_review_matches_report": 804,
+  "checkpoint_review_matches_report": 804,
+  "max_export_report_score_error": 4.172325134277344e-7,
+  "max_checkpoint_report_score_error": 4.172325134277344e-7,
+  "max_checkpoint_export_score_error": 0,
+  "export_abstentions": 1,
+  "export_latency_ms_p50_p95": [
+    3.8137439998990885,
+    5.597463750200403
+  ],
+  "misclassified": 1,
+  "misclassified_not_abstained": 1,
+  "checkpoint_parameters": 983776,
+  "model_hashes": {
+    "starforge.ts": "ef8f8aa7a239e9f3f3b786b1438050ac2b23f0cf5200a3de943ec1f138af8b61",
+    "starforge.pt": "5cef54f85a11318965ded8ed8279d2ccd70613e93c0a464d4b7064171d2d61c0"
+  }
+}

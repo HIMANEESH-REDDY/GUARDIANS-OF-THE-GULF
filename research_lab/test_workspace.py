@@ -1,6 +1,9 @@
 """Verify the local educational research UI and API share a built origin."""
 import re
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from research_lab.service import app, dist
 
@@ -8,6 +11,11 @@ ORIGIN = "http://127.0.0.1:4176"
 
 class TestWorkspace(unittest.TestCase):
     def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = patch.dict("os.environ", {"STARFORGE_RESEARCH_DB": str(Path(tmp.name) / "test.sqlite3")})
+        env.start()
+        self.addCleanup(env.stop)
         self.client = TestClient(app, base_url=ORIGIN)
 
     def tearDown(self):

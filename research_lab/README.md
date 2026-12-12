@@ -10,7 +10,7 @@ On Windows, use Node.js 22 and Python 3.11. Create an isolated Python environmen
 - Dataset Lab is the browser-only educational baseline.
 - Universal folder intake performs read-only file inventory, bounded header checks and chunked SHA-256 checks. It does not automatically train, infer labels or interpret array payloads.
 - PyTorch Lab trains a compact CPU CNN using the supported benign classroom/environmental classes. Image data are sent to the local service only, not an external provider.
-- Completed experiments persist in browser localStorage; the local training service does not persist weights. Reports can be exported as JSON.
+- Completed PyTorch experiments persist in a separate local SQLite database (data/research_experiments.sqlite3), retaining up to 20 runs. Reports contain aggregate metrics, loss and class counts only; no source images or model weights. History and JSON exports use SQLite; previous browser reports remain separately exportable. Set STARFORGE_RESEARCH_DB to an isolated database path for tests. The Dataset Lab and intake reports remain browser-side.
 
 All research views are served by the same local Python process. The training endpoints require the loopback host and same-origin POST requests. Do not expose this service on a public interface. The pre-existing maritime dashboard is separate; no training results are fed into its live map.
 

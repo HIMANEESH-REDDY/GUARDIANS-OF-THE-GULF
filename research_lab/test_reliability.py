@@ -2,12 +2,20 @@
 import threading
 import time
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from research_lab import service
 from research_lab.test_service import fixture
 
 class TestResearchReliability(unittest.TestCase):
     def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = patch.dict("os.environ", {"STARFORGE_RESEARCH_DB": str(Path(tmp.name) / "test.sqlite3")})
+        env.start()
+        self.addCleanup(env.stop)
         with service.lock:
             service.jobs.clear()
         self.client=TestClient(service.app,base_url=service.ORIGIN)

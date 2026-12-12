@@ -92,8 +92,8 @@ export default function App() {
   const [quality, setQuality] = useState<Quality>('high');
   const [reducedMotion, setReducedMotion] = useState(false);
   const [use2D, setUse2D] = useState(false);
-  const [coastal,setCoastal]=useState(true);
-  const [mapOnly,setMapOnly]=useState(true);
+  const [coastal,setCoastal]=useState(() => new URLSearchParams(window.location.search).get('feed') !== 'demo');
+  const [mapOnly,setMapOnly]=useState(false);
   const [photo,setPhoto]=useState(false);
   const [webglNote, setWebglNote] = useState(false);
   const [follow, setFollow] = useState(false);
@@ -378,7 +378,7 @@ export default function App() {
     <div className={`app${mapOnly ? " map-only" : ""}`}>
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden>✦</span>
+          <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2"/></svg></span>
           <div>
             <strong>STARFORGE</strong>
             <span className="brand-sub">Guardians of the Gulf · Maritime Intelligence</span>

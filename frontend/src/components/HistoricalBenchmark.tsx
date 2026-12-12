@@ -1,3 +1,4 @@
+import ResearchNavigation from './ResearchNavigation';
 import benchmark from '../data/historicalBenchmark.json';
 import './historicalBenchmark.css';
 
@@ -29,6 +30,7 @@ export default function HistoricalBenchmark() {
   back.delete('view');
   return (
     <main className="historical-benchmark" aria-labelledby="historical-title">
+      <ResearchNavigation view="historical" status="Fixed archived results"/>
       <header className="hb-header">
         <div><p className="hb-kicker">STARFORGE / Research archive</p><h1 id="historical-title">Historical model evaluation</h1></div>
         <a className="hb-button" href={window.location.pathname + '?' + new URLSearchParams({...Object.fromEntries(back),view:'evidence'}).toString()}>Evidence fusion</a><a className="hb-button" href={window.location.pathname + (back.size ? '?' + back.toString() : '')}>Back to dashboard</a>

@@ -1,21 +1,33 @@
+
 # Python
 .venv/
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Environment & secrets
+# Environment and secrets
 .env
 .env.*
 !.env.example
+frontend/.env.local
 
-# Local SQLite database & runtime data
-data/
+# Local databases and runtime data
+/data/
 *.db
 *.sqlite
 *.sqlite3
+/runs/
 
-# Logs & OS files
+# Model weights
+yolov*.pt
+models/*.pt
+
+# Keep the trained SAR inference model
+!models/sar_ship_yolov8n.pt
+
+# Logs and OS files
 *.log
 .DS_Store

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 VesselCategory = Literal["cargo", "tanker", "fishing", "passenger", "other", "unknown"]
 ReviewKind = Literal["reporting_gap", "inconsistent_observation", "other"]
-ReviewStatus = Literal["new", "reviewing", "dismissed", "escalated"]
+ReviewStatus = Literal["new", "reviewing", "resolved", "dismissed", "escalated"]
 DataMode = Literal["live", "demo", "offline"]
 
 
@@ -80,6 +80,15 @@ class ReviewItemSchema(BaseModel):
     synthetic: bool
     notes: str | None = None
     alternativeExplanations: list[str] | None = None
+    sourceType: Literal["ais", "sar"] = "ais"
+    sarAnalysisId: str | None = None
+    sarDetectionId: str | None = None
+    correlationRunId: str | None = None
+    aisDatasetId: str | None = None
+    mpaName: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    auditHistory: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class MaritimeSnapshotSchema(BaseModel):
@@ -229,3 +238,224 @@ class ReviewUpdateRequest(BaseModel):
         if self.status is None and self.notes is None:
             raise ValueError("Provide at least one of 'status' or 'notes'")
         return self
+
+
+# ---------------- Historical SAR + AIS Fusion Schemas ----------------
+
+DetectionSource = Literal["experimental_cfar", "imported_detections", "trained_sar_model"]
+MatchClassification = Literal["Consistent Observation", "Potential Anomaly", "Insufficient Data"]
+SessionStatus = Literal["created", "ready", "matched"]
+
+
+class AnalysisSessionCreate(BaseModel):
+    """Payload to create a new historical SAR-AIS analysis session."""
+
+    name: str = Field(..., min_length=1, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    distance_tolerance_km: float = Field(default=5.0, gt=0.0, le=500.0)
+    time_tolerance_minutes: float = Field(default=60.0, gt=0.0, le=10080.0)
+    synthetic: bool = False
+
+
+class AnalysisSessionSchema(BaseModel):
+    """Persisted SAR-AIS analysis session metadata and summary counts."""
+
+    id: str
+    name: str
+    description: str
+    distance_tolerance_km: float
+    time_tolerance_minutes: float
+    status: SessionStatus
+    synthetic: bool
+    created_at: str
+    updated_at: str
+    scene_count: int = 0
+    ais_count: int = 0
+    detection_count: int = 0
+    match_count: int = 0
+
+
+class SarSceneSchema(BaseModel):
+    """Persisted SAR satellite scene metadata."""
+
+    id: str
+    session_id: str
+    filename: str
+    file_format: str
+    file_size_bytes: int
+    sha256: str
+    width: int
+    height: int
+    channels: int
+    dtype: str
+    captured_at: str | None = None
+    sensor: str = "Sentinel-1 SAR"
+    bounds: list[float] | None = None  # [min_lon, min_lat, max_lon, max_lat]
+    geotransform: dict[str, Any] | None = None
+    georeferenced: bool = False
+    synthetic: bool = False
+    preview_url: str
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    created_at: str
+
+
+class AisRecordSchema(BaseModel):
+    """Validated historical AIS observation imported into an analysis session."""
+
+    id: str
+    session_id: str
+    vessel_id: str | None = None
+    mmsi: str | None = None
+    imo: str | None = None
+    vessel_name: str | None = None
+    vessel_type: str | None = None
+    latitude: float
+    longitude: float
+    observed_at: str | None = None
+    speed_knots: float | None = None
+    course_deg: float | None = None
+    source: str
+    synthetic: bool = False
+    row_index: int
+
+
+class AisImportResponse(BaseModel):
+    """Result of uploading and validating an AIS CSV dataset."""
+
+    session_id: str
+    imported_count: int
+    skipped_count: int
+    missing_timestamp_count: int
+    validation_errors: list[str] = Field(default_factory=list)
+    validation_warnings: list[str] = Field(default_factory=list)
+    records: list[AisRecordSchema] = Field(default_factory=list)
+
+
+class SarDetectionSchema(BaseModel):
+    """Vessel detection candidate linked to a SAR scene."""
+
+    id: str
+    session_id: str
+    scene_id: str
+    detection_source: DetectionSource
+    pixel_x: float | None = None
+    pixel_y: float | None = None
+    bbox: list[float] | None = None  # [x1, y1, x2, y2] in pixels
+    latitude: float | None = None
+    longitude: float | None = None
+    detected_at: str | None = None
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    area_pixels: float | None = None
+    peak_intensity: float | None = None
+    snr_db: float | None = None
+    synthetic: bool = False
+    notes: str | None = None
+
+
+class SarDetectRequest(BaseModel):
+    """Parameters for running experimental CFAR vessel detection on a SAR scene."""
+
+    scene_id: str
+    sigma_threshold: float = Field(default=3.8, ge=1.5, le=12.0)
+    min_area_px: int = Field(default=4, ge=1, le=500)
+    max_area_px: int = Field(default=600, ge=4, le=20000)
+    guard_radius: int = Field(default=4, ge=1, le=20)
+    outer_radius: int = Field(default=14, ge=4, le=40)
+
+
+class SarDetectResponse(BaseModel):
+    """Response from running SAR vessel detection."""
+
+    session_id: str
+    scene_id: str
+    detector_kind: DetectionSource
+    methodology_note: str
+    detection_count: int
+    detections: list[SarDetectionSchema]
+
+
+class SarDetectionImportItem(BaseModel):
+    """Single imported SAR detection record (precomputed externally)."""
+
+    latitude: float = Field(..., ge=-90.0, le=90.0)
+    longitude: float = Field(..., ge=-180.0, le=180.0)
+    detected_at: str | None = None
+    confidence: float = Field(default=0.75, ge=0.0, le=1.0)
+    pixel_x: float | None = None
+    pixel_y: float | None = None
+    bbox: list[float] | None = None
+    notes: str | None = None
+
+
+class SarDetectionImportRequest(BaseModel):
+    """JSON payload for importing precomputed SAR detections."""
+
+    scene_id: str
+    synthetic: bool = False
+    detections: list[SarDetectionImportItem] = Field(..., min_length=1, max_length=2000)
+
+
+class SarAisMatchRequest(BaseModel):
+    """Spatial-temporal matching tolerances for a session."""
+
+    distance_tolerance_km: float = Field(default=5.0, gt=0.0, le=500.0)
+    time_tolerance_minutes: float = Field(default=60.0, gt=0.0, le=10080.0)
+
+
+class SarAisMatchSchema(BaseModel):
+    """Matched or unmatched SAR detection with classification, evidence, and human review."""
+
+    id: str
+    session_id: str
+    scene_id: str
+    detection_id: str
+    matched_ais_id: str | None = None
+    matched_mmsi: str | None = None
+    matched_vessel_name: str | None = None
+    classification: MatchClassification
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    distance_km: float | None = None
+    time_delta_minutes: float | None = None
+    reason: str
+    evidence: dict[str, Any] = Field(default_factory=dict)
+    review_status: ReviewStatus = "new"
+    analyst_notes: str = ""
+    updated_at: str
+
+
+class MatchReviewUpdateRequest(BaseModel):
+    """Human verification update for a SAR-AIS match record."""
+
+    review_status: ReviewStatus | None = None
+    analyst_notes: str | None = Field(default=None, max_length=4000)
+
+    @model_validator(mode="after")
+    def _ensure_at_least_one_field(self) -> "MatchReviewUpdateRequest":
+        if self.review_status is None and self.analyst_notes is None:
+            raise ValueError("Provide at least one of 'review_status' or 'analyst_notes'")
+        return self
+
+
+class SessionSummaryCounts(BaseModel):
+    """Real counts computed from persisted session records."""
+
+    total_scenes: int
+    total_ais_records: int
+    ais_with_timestamps: int
+    total_detections: int
+    consistent_observations: int
+    potential_anomalies: int
+    insufficient_data: int
+    reviewed_count: int
+    escalated_count: int
+
+
+class SessionDetailResponse(BaseModel):
+    """Complete session workspace payload."""
+
+    session: AnalysisSessionSchema
+    scenes: list[SarSceneSchema]
+    ais_records: list[AisRecordSchema]
+    detections: list[SarDetectionSchema]
+    matches: list[SarAisMatchSchema]
+    summary: SessionSummaryCounts

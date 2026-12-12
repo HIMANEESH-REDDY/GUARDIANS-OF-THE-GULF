@@ -82,7 +82,7 @@ class OceanSentinelMLService:
     def get_model_info(self) -> dict[str, Any]:
         return {
             "model_loaded": self.is_loaded,
-            "model_path": str(self.model_path),
+            "model_path": self.model_path.name,
             "decision_threshold": self.decision_threshold if self.is_loaded else None,
             "feature_count": len(self.feature_columns) if self.is_loaded else 0,
             "supervised_model": "HistGradientBoostingClassifier (AIS disabling > 12h risk)",

@@ -3,6 +3,16 @@ fastapi>=0.115.0
 uvicorn[standard]>=0.32.0
 pydantic>=2.9.0
 pydantic-settings>=2.6.0
+python-multipart>=0.0.12
+
+# Image & GeoTIFF Processing
+pillow>=11.0.0
+tifffile>=2025.0.0
+
+# SAR Object Detection (YOLOv8 / PyTorch)
+torch>=2.5.0
+torchvision>=0.20.0
+ultralytics>=8.3.0
 
 # ML Runtime (OceanSentinel AI model dependencies)
 pandas>=2.2.0

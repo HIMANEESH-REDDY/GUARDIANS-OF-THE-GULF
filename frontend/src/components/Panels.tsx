@@ -385,17 +385,21 @@ export function buildReportText(args: {
   refMs: number;
   modeLabel: string;
   replayTime: string | null;
+  sarAnalysis?: import('../types').SarAnalysisResult | null;
+  correlationRecords?: import('../types').CorrelationRecord[];
+  mpaMetadata?: import('../types').MpaMetadata | null;
+  vesselMpaSummary?: string | null;
 }): string {
   const lines: string[] = [
-    'STARFORGE — DRAFT INCIDENT SUMMARY (human-reviewed, NOT SENT)',
-    '==============================================================',
+    'OCEANSENTINEL AI — COMBINED OBSERVATION & INVESTIGATION SUMMARY (NOT SENT)',
+    '========================================================================',
     `Generated: ${fmtUtc(new Date(args.refMs).toISOString())}`,
     `Data state: ${args.modeLabel}${args.replayTime ? ` | Replay observation time: ${fmtUtc(args.replayTime)}` : ''}`,
-    'Status: local draft only. Nothing has been transmitted to any authority or external party.',
+    'Status: local investigation report. Nothing has been transmitted to any external authority.',
     '',
   ];
   if (!args.vessel || !args.display) {
-    lines.push('No vessel selected. Select a vessel to include its observations in the draft.', '');
+    lines.push('No AIS vessel selected. Select a vessel to include its AIS observations in the report.', '');
   } else {
     const o = args.vessel;
     lines.push(
@@ -406,15 +410,51 @@ export function buildReportText(args: {
       `Speed/course/heading: ${missing(o.speedKnots === undefined ? undefined : `${o.speedKnots} kn`)} / ${missing(o.courseDeg === undefined ? undefined : `${o.courseDeg}°`)} / ${missing(o.headingDeg === undefined ? undefined : `${o.headingDeg}°`)}`,
       `Last report: ${fmtUtc(o.observedAt)} (age ${fmtAge(o.observedAt, args.refMs)})`,
       `Source: ${o.source}${o.synthetic ? ' | SYNTHETIC DEMO DATA' : ''}`,
+      ...(o.mlPrediction
+        ? [
+            `Behavioral ML: ${o.mlPrediction.observationStatus} | Disabling risk ${(o.mlPrediction.disablingRiskProb * 100).toFixed(1)}% (threshold ${(o.mlPrediction.decisionThreshold * 100).toFixed(1)}%) | IsolationForest ${o.mlPrediction.unsupervisedAnomalyScore.toFixed(4)} | Confidence ${o.mlPrediction.confidence}`,
+          ]
+        : []),
+      ...(args.vesselMpaSummary ? [`MPA proximity: ${args.vesselMpaSummary}`] : []),
       '',
     );
   }
-  lines.push('REVIEW ITEMS LINKED TO THIS VESSEL:');
+  if (args.sarAnalysis) {
+    const s = args.sarAnalysis;
+    lines.push(
+      'SAR SCENE & VESSEL DETECTIONS:',
+      `- Analysis ID: ${s.analysisId} | File: ${s.metadata.fileName} (${s.metadata.fileFormat})`,
+      `- Acquisition time: ${s.metadata.acquisitionTimestamp ? fmtUtc(s.metadata.acquisitionTimestamp) : 'Not supplied (missing)'}`,
+      `- Detections: ${s.numberOfDetections} | Status: ${s.status}${s.isDemo ? ' | DEMO MODE (ILLUSTRATIVE ONLY)' : ''}`,
+    );
+    s.detections.forEach((d) => {
+      lines.push(
+        `  * ${d.id}: conf=${Math.round(d.confidence * 100)}%, bbox=[${d.bbox.x}, ${d.bbox.y}, ${d.bbox.width}, ${d.bbox.height}], geo=${typeof d.latitude === 'number' && typeof d.longitude === 'number' ? fmtPos(d.latitude, d.longitude) : 'unavailable'}${d.mpaName ? `, MPA=${d.mpaName}` : ''}`,
+      );
+    });
+    lines.push('');
+  }
+  if (args.correlationRecords && args.correlationRecords.length > 0) {
+    lines.push('SAR-AIS SPATIAL-TEMPORAL CORRELATION:');
+    args.correlationRecords.forEach((c) => {
+      lines.push(
+        `- ${c.sarDetectionId}: ${c.matchStatus} | AIS=${c.matchedVesselName ?? 'None'} | dist=${c.distanceDifferenceKm ?? 'N/A'} km | dt=${c.timeDifferenceMinutes ?? 'N/A'} min | ${c.reason}`,
+      );
+    });
+    lines.push('');
+  }
+  if (args.mpaMetadata) {
+    lines.push(
+      `MPA BOUNDARY CONTEXT: ${args.mpaMetadata.available ? `${args.mpaMetadata.source_name} (${args.mpaMetadata.feature_count} polygons)` : 'No MPA boundary dataset loaded'}`,
+      '',
+    );
+  }
+  lines.push('INVESTIGATION & REVIEW ITEMS:');
   if (args.reviews.length === 0) lines.push('- None linked.');
   for (const r of args.reviews) {
     lines.push(
-      `- [${r.kind} / status: ${r.status}] ${r.summary}`,
-      `  Observed: ${fmtUtc(r.observedAt)} | Source: ${r.source}${typeof r.confidence === 'number' ? ` | Supplied confidence: ${Math.round(r.confidence * 100)}% (as supplied, not verified)` : ''}`,
+      `- [${(r.sourceType ?? 'ais').toUpperCase()} / ${r.kind} / status: ${r.status}] ${r.summary}`,
+      `  Observed: ${fmtUtc(r.observedAt)} | Source: ${r.source}${typeof r.confidence === 'number' ? ` | Supplied confidence: ${Math.round(r.confidence * 100)}%` : ''}`,
     );
     if (r.alternativeExplanations?.length) {
       lines.push('  Alternative explanations:');
@@ -426,13 +466,13 @@ export function buildReportText(args: {
   lines.push(
     '',
     'LIMITATIONS:',
-    '- A reporting gap alone is not evidence of illegal activity or intent.',
-    '- 3D waves, lighting, wakes and ship size are illustrative; no measured sea state is implied.',
-    '- Ship models are representative silhouettes, not photographs or exact replicas; NOT satellite imagery.',
-    '- No predicted location, interception guidance or automated enforcement recommendation is made.',
-    '- Timestamps are source observation times shown in UTC; freshness is measured at review time.',
+    '- Unmatched SAR detections indicate Potential AIS-Dark contacts for review — not proof of illegal activity or intent.',
+    '- Behavioral AIS ML outputs reflect historical transponder/registry patterns and do not prove intentional disabling.',
+    '- SAR scenes represent uploaded archival snapshots, not continuous satellite surveillance.',
+    '- Presence inside or near an MPA provides conservation context only.',
+    '- 3D waves, lighting, wakes and ship silhouettes are illustrative.',
     '',
-    'END OF DRAFT — verify sources and recipients through the separately authorized backend workflow before any external communication.',
+    'END OF REPORT — verify sources before any operational decision.',
   );
   return lines.join('\n');
 }
@@ -446,11 +486,16 @@ export function buildReportJson(args: Parameters<typeof buildReportText>[0]): st
       sentExternally: false,
       vessel: args.vessel,
       positionShown: args.display ? { latitude: args.display.latitude, longitude: args.display.longitude, interpolated: args.display.interpolated } : null,
+      vesselMpaSummary: args.vesselMpaSummary ?? null,
+      sarAnalysis: args.sarAnalysis ?? null,
+      correlationRecords: args.correlationRecords ?? [],
+      mpaMetadata: args.mpaMetadata ?? null,
       reviewItems: args.reviews,
       limitations: [
-        'A reporting gap alone is not evidence of illegal activity or intent.',
+        'Unmatched SAR detections are Potential AIS-Dark contacts for human review, not proof of illegal activity.',
+        'Behavioral AIS ML risk does not prove intentional AIS disabling.',
+        'SAR analyses represent uploaded archival scenes, not continuous live streaming.',
         '3D waves/wakes/ship scale are illustrative.',
-        'No predicted locations or enforcement recommendations.',
       ],
     },
     null,

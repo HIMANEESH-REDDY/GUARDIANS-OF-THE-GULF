@@ -46,6 +46,22 @@ class Settings:
             )
         )
     )
+    sar_model_path: Path = field(
+        default_factory=lambda: Path(
+            os.getenv(
+                "OCEANSENTINEL_SAR_MODEL_PATH",
+                str(PROJECT_ROOT / "models" / "sar_ship_yolov8n.pt"),
+            )
+        )
+    )
+    sar_metrics_path: Path = field(
+        default_factory=lambda: Path(
+            os.getenv(
+                "OCEANSENTINEL_SAR_METRICS_PATH",
+                str(PROJECT_ROOT / "models" / "sar_metrics.json"),
+            )
+        )
+    )
     db_backend: str = field(
         default_factory=lambda: os.getenv("OCEANSENTINEL_DB_BACKEND", "sqlite").strip().lower()
     )
@@ -57,6 +73,15 @@ class Settings:
             )
         )
     )
+    uploads_dir: Path = field(
+        default_factory=lambda: Path(
+            os.getenv(
+                "OCEANSENTINEL_UPLOADS_DIR",
+                str(PROJECT_ROOT / "data" / "uploads"),
+            )
+        )
+    )
+    max_upload_bytes: int = 50 * 1024 * 1024
     cors_origins: list[str] = field(
         default_factory=lambda: _parse_origins(os.getenv("OCEANSENTINEL_CORS_ORIGINS"))
     )

@@ -132,12 +132,49 @@ class SQLiteMaritimeRepository(MaritimeRepository):
                     alternative_explanations_json TEXT,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
+                    source_type TEXT NOT NULL DEFAULT 'ais',
+                    sar_analysis_id TEXT,
+                    sar_detection_id TEXT,
+                    correlation_run_id TEXT,
+                    ais_dataset_id TEXT,
+                    mpa_name TEXT,
+                    latitude REAL,
+                    longitude REAL,
                     FOREIGN KEY (vessel_id) REFERENCES vessel_observations(id) ON DELETE SET NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_reviews_status
                     ON reviews(status, observed_at DESC);
+
+                CREATE TABLE IF NOT EXISTS review_audit_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    review_id TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    status TEXT,
+                    note TEXT DEFAULT '',
+                    actor TEXT NOT NULL DEFAULT 'analyst',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_review_audit_review
+                    ON review_audit_log(review_id, id DESC);
                 """
             )
+            # Safely add new columns if upgrading an existing SQLite DB
+            existing_cols = {
+                str(r["name"]) for r in conn.execute("PRAGMA table_info(reviews)").fetchall()
+            }
+            migrations = {
+                "source_type": "ALTER TABLE reviews ADD COLUMN source_type TEXT NOT NULL DEFAULT 'ais'",
+                "sar_analysis_id": "ALTER TABLE reviews ADD COLUMN sar_analysis_id TEXT",
+                "sar_detection_id": "ALTER TABLE reviews ADD COLUMN sar_detection_id TEXT",
+                "correlation_run_id": "ALTER TABLE reviews ADD COLUMN correlation_run_id TEXT",
+                "ais_dataset_id": "ALTER TABLE reviews ADD COLUMN ais_dataset_id TEXT",
+                "mpa_name": "ALTER TABLE reviews ADD COLUMN mpa_name TEXT",
+                "latitude": "ALTER TABLE reviews ADD COLUMN latitude REAL",
+                "longitude": "ALTER TABLE reviews ADD COLUMN longitude REAL",
+            }
+            for col_name, alter_sql in migrations.items():
+                if col_name not in existing_cols:
+                    conn.execute(alter_sql)
 
     def count_vessels(self) -> int:
         with self._connect() as conn:
@@ -385,8 +422,39 @@ class SQLiteMaritimeRepository(MaritimeRepository):
             )
 
     @staticmethod
-    def _row_to_review(row: sqlite3.Row) -> ReviewItemSchema:
+    def _load_audit_map(conn: sqlite3.Connection, review_ids: list[str] | None = None) -> dict[str, list[dict[str, Any]]]:
+        if review_ids is not None and not review_ids:
+            return {}
+        if review_ids is not None:
+            placeholders = ",".join("?" for _ in review_ids)
+            rows = conn.execute(
+                f"SELECT review_id, action, status, note, actor, created_at FROM review_audit_log WHERE review_id IN ({placeholders}) ORDER BY id DESC",
+                review_ids,
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT review_id, action, status, note, actor, created_at FROM review_audit_log ORDER BY id DESC"
+            ).fetchall()
+        out: dict[str, list[dict[str, Any]]] = {}
+        for r in rows:
+            out.setdefault(str(r["review_id"]), []).append(
+                {
+                    "action": r["action"],
+                    "status": r["status"],
+                    "note": r["note"],
+                    "actor": r["actor"],
+                    "created_at": r["created_at"],
+                }
+            )
+        return out
+
+    @staticmethod
+    def _row_to_review(
+        row: sqlite3.Row,
+        audit_history: list[dict[str, Any]] | None = None,
+    ) -> ReviewItemSchema:
         alt_raw = row["alternative_explanations_json"]
+        keys = set(row.keys())
         return ReviewItemSchema(
             id=row["id"],
             vesselId=row["vessel_id"],
@@ -400,6 +468,15 @@ class SQLiteMaritimeRepository(MaritimeRepository):
             synthetic=bool(row["synthetic"]),
             notes=row["notes"] if row["notes"] is not None else "",
             alternativeExplanations=json.loads(alt_raw) if alt_raw else None,
+            sourceType=row["source_type"] if "source_type" in keys and row["source_type"] in {"ais", "sar"} else "ais",
+            sarAnalysisId=row["sar_analysis_id"] if "sar_analysis_id" in keys else None,
+            sarDetectionId=row["sar_detection_id"] if "sar_detection_id" in keys else None,
+            correlationRunId=row["correlation_run_id"] if "correlation_run_id" in keys else None,
+            aisDatasetId=row["ais_dataset_id"] if "ais_dataset_id" in keys else None,
+            mpaName=row["mpa_name"] if "mpa_name" in keys else None,
+            latitude=row["latitude"] if "latitude" in keys else None,
+            longitude=row["longitude"] if "longitude" in keys else None,
+            auditHistory=audit_history if audit_history is not None else [],
         )
 
     def list_reviews(
@@ -423,12 +500,16 @@ class SQLiteMaritimeRepository(MaritimeRepository):
 
         with self._connect() as conn:
             rows = conn.execute(sql, params).fetchall()
-            return [self._row_to_review(row) for row in rows]
+            audits = self._load_audit_map(conn, [str(r["id"]) for r in rows])
+            return [self._row_to_review(row, audits.get(str(row["id"]), [])) for row in rows]
 
     def get_review(self, review_id: str) -> ReviewItemSchema | None:
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM reviews WHERE id = ?", (review_id,)).fetchone()
-            return self._row_to_review(row) if row else None
+            if not row:
+                return None
+            audits = self._load_audit_map(conn, [review_id])
+            return self._row_to_review(row, audits.get(review_id, []))
 
     def update_review(
         self,
@@ -447,19 +528,43 @@ class SQLiteMaritimeRepository(MaritimeRepository):
         if not updates:
             return self.get_review(review_id)
 
+        now_iso = _utc_now_iso()
         updates.append("updated_at = ?")
-        params.append(_utc_now_iso())
+        params.append(now_iso)
         params.append(review_id)
 
         with self._connect() as conn:
-            cursor = conn.execute(
+            existing = conn.execute("SELECT status, notes FROM reviews WHERE id = ?", (review_id,)).fetchone()
+            if not existing:
+                return None
+            conn.execute(
                 f"UPDATE reviews SET {', '.join(updates)} WHERE id = ?",
                 params,
             )
-            if cursor.rowcount == 0:
-                return None
+            action_parts: list[str] = []
+            if status is not None:
+                action_parts.append(f"status->{status}")
+            if notes is not None:
+                action_parts.append("notes_updated")
+            conn.execute(
+                """
+                INSERT INTO review_audit_log (review_id, action, status, note, actor, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    review_id,
+                    ", ".join(action_parts) or "updated",
+                    status or str(existing["status"]),
+                    (notes if notes is not None else str(existing["notes"] or ""))[:500],
+                    "analyst",
+                    now_iso,
+                ),
+            )
             row = conn.execute("SELECT * FROM reviews WHERE id = ?", (review_id,)).fetchone()
-            return self._row_to_review(row) if row else None
+            if not row:
+                return None
+            audits = self._load_audit_map(conn, [review_id])
+            return self._row_to_review(row, audits.get(review_id, []))
 
     def get_snapshot(self, attribution: str | None = None) -> MaritimeSnapshotSchema:
         with self._connect() as conn:
@@ -548,7 +653,8 @@ class SQLiteMaritimeRepository(MaritimeRepository):
             review_rows = conn.execute(
                 "SELECT * FROM reviews ORDER BY observed_at DESC, id ASC"
             ).fetchall()
-            reviews = [self._row_to_review(rrow) for rrow in review_rows]
+            audits = self._load_audit_map(conn, [str(rrow["id"]) for rrow in review_rows])
+            reviews = [self._row_to_review(rrow, audits.get(str(rrow["id"]), [])) for rrow in review_rows]
 
             return MaritimeSnapshotSchema(
                 vessels=vessels,

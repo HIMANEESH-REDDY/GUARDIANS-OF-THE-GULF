@@ -66,12 +66,51 @@ def _get_services(
 def get_health(request: Request) -> dict[str, Any]:
     """Backend health check reporting model readiness and storage backend."""
     settings, repo, ml_service = _get_services(request)
+    sar_service = getattr(request.app.state, "sar_service", None)
+    mpa_service = getattr(request.app.state, "mpa_service", None)
+    import sqlite3
+
+    sar_count = 0
+    ais_ds_count = 0
+    corr_count = 0
+    try:
+        with sqlite3.connect(settings.sqlite_path, timeout=10.0) as conn:
+            for tbl, target in (
+                ("sar_analyses", "sar"),
+                ("ais_datasets", "ais"),
+                ("sar_correlations", "corr"),
+            ):
+                row = conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+                    (tbl,),
+                ).fetchone()
+                if row:
+                    cnt = int(conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0])
+                    if target == "sar":
+                        sar_count = cnt
+                    elif target == "ais":
+                        ais_ds_count = cnt
+                    else:
+                        corr_count = cnt
+    except Exception:
+        pass
+
     return {
         "status": "ok" if ml_service.is_loaded else "degraded",
         "model_loaded": ml_service.is_loaded,
+        "sar_model_loaded": bool(sar_service and sar_service.is_loaded),
+        "mpa_loaded": bool(mpa_service and mpa_service.available),
+        "mpa_features_count": int(
+            mpa_service.get_boundaries_payload()["metadata"].get("feature_count", 0)
+        )
+        if mpa_service
+        else 0,
         "database_backend": settings.db_backend,
         "vessels_count": repo.count_vessels(),
         "predictions_count": repo.count_predictions(),
+        "sar_analyses_count": sar_count,
+        "ais_datasets_count": ais_ds_count,
+        "correlations_count": corr_count,
         "timestamp": _utc_now_iso(),
     }
 
@@ -123,6 +162,9 @@ def get_vessels(request: Request) -> MaritimeSnapshotSchema:
 @router.post("/predict", response_model=PredictResponse)
 def predict_vessels(payload: PredictRequest, request: Request) -> PredictResponse:
     """Score one or more vessel behavioral profiles using the trained score_vessels() pipeline."""
+    limiter = getattr(request.app.state, "rate_limiter", None)
+    if limiter is not None:
+        limiter.check(request, "ais_predict")
     _, repo, ml_service = _get_services(request)
     try:
         predictions = ml_service.score(payload.vessels)

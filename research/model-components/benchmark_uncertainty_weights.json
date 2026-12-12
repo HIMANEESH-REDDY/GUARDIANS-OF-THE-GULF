@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "model": "beta_binomial_benchmark_uncertainty",
+  "fitted_to_real_recorded_aggregate_counts": true,
+  "source_sha256": {
+    "vision": "5c424d78d8bb598f48e89b1ba52c65f1cbb2e18f21c5db455efa8b34b86d2462",
+    "activity": "8197a7ffc9ac2792a1b4915a798f0607ce3f13cb53da459053e5dd4275c96211"
+  },
+  "vision": {
+    "sample_count": 804,
+    "accuracy": {
+      "alpha": 804,
+      "beta": 2,
+      "observed_count": 804,
+      "posterior_mean": 0.9975186104218362,
+      "posterior_sd_iid_assumption": 0.0017513430088020286
+    },
+    "precision": {
+      "alpha": 215,
+      "beta": 1,
+      "observed_count": 214,
+      "posterior_mean": 0.9953703703703703,
+      "posterior_sd_iid_assumption": 0.0046082455447342
+    },
+    "recall": {
+      "alpha": 215,
+      "beta": 2,
+      "observed_count": 215,
+      "posterior_mean": 0.9907834101382489,
+      "posterior_sd_iid_assumption": 0.006472115323231527
+    },
+    "false_positive_rate": {
+      "alpha": 1,
+      "beta": 590,
+      "observed_count": 589,
+      "posterior_mean": 0.001692047377326565,
+      "posterior_sd_iid_assumption": 0.0016891867710925876
+    }
+  },
+  "activity": {
+    "sample_count": 199801,
+    "accuracy": {
+      "alpha": 174809,
+      "beta": 24994,
+      "observed_count": 199801,
+      "posterior_mean": 0.8749067831814337,
+      "posterior_sd_iid_assumption": 0.0007401089958390958
+    },
+    "precision": {
+      "alpha": 78079,
+      "beta": 17893,
+      "observed_count": 95970,
+      "posterior_mean": 0.8135602050598091,
+      "posterior_sd_iid_assumption": 0.001257157300071163
+    },
+    "recall": {
+      "alpha": 78079,
+      "beta": 7102,
+      "observed_count": 85179,
+      "posterior_mean": 0.9166245993824914,
+      "posterior_sd_iid_assumption": 0.0009471980702722229
+    },
+    "false_positive_rate": {
+      "alpha": 17893,
+      "beta": 96731,
+      "observed_count": 114622,
+      "posterior_mean": 0.15610168900055835,
+      "posterior_sd_iid_assumption": 0.0010720355456098885
+    }
+  },
+  "joint_prediction": null,
+  "paired_fusion_trained": false,
+  "scope": "offline benchmark summaries only",
+  "limitations": [
+    "Source benchmarks were not rerun.",
+    "Independence of individual evaluation rows is not established; posterior SD assumes independent Bernoulli trials and is not a validated real-world interval.",
+    "Distinct targets; no pooling or per-observation inference.",
+    "No legality conclusion or external generalization claim."
+  ]
+}

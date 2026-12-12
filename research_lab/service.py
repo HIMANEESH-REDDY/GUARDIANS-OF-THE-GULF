@@ -15,6 +15,7 @@ from PIL import Image, ImageOps
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from research_lab.experiment_repository import local_repository
+from research_lab import report_archive
 
 MAX_BODY = 16 * 1024 * 1024
 MAX_IMAGES = 128
@@ -211,6 +212,45 @@ def clear_experiments(request: Request):
             local_repository().clear()
         except (OSError, sqlite3.Error):
             raise HTTPException(503, "Local experiment history unavailable")
+    return {"cleared": True}
+
+
+@app.get("/api/research/browser-reports/{kind}")
+def browser_reports(kind: str, request: Request):
+    guard(request)
+    try:
+        return report_archive.list_summaries(kind)
+    except ValueError:
+        raise HTTPException(400, "Invalid report kind")
+    except (OSError, sqlite3.Error):
+        raise HTTPException(503, "Local report archive unavailable")
+
+@app.post("/api/research/browser-reports", status_code=201)
+async def save_browser_reports(request: Request):
+    guard(request)
+    if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        raise HTTPException(415, "JSON only")
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > 16384:
+            raise HTTPException(413, "Report request exceeds 16 KiB")
+    try:
+        return {"submitted": report_archive.save_summaries(json.loads(raw))}
+    except (ValueError, UnicodeError, RecursionError, OverflowError):
+        raise HTTPException(400, "Invalid aggregate report")
+    except (OSError, sqlite3.Error):
+        raise HTTPException(503, "Local report archive unavailable")
+
+@app.delete("/api/research/browser-reports/{kind}")
+def clear_browser_reports(kind: str, request: Request):
+    guard(request)
+    try:
+        report_archive.clear_summaries(kind)
+    except ValueError:
+        raise HTTPException(400, "Invalid report kind")
+    except (OSError, sqlite3.Error):
+        raise HTTPException(503, "Local report archive unavailable")
     return {"cleared": True}
 
 

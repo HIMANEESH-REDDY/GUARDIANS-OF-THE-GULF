@@ -145,6 +145,12 @@ def train(job, body):
     except Exception:
         update(job,state="failed",message="Training failed. Check local service console.")
 
+@app.get("/api/research/model3/status")
+def model3_availability(request: Request):
+    guard(request)
+    from research_lab.model3_status import model3_status
+    return model3_status()
+
 @app.get("/api/research/health")
 def health(request:Request):
     guard(request)

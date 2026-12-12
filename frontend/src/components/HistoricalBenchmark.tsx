@@ -2,6 +2,8 @@ import ResearchNavigation from './ResearchNavigation';
 import benchmark from '../data/historicalBenchmark.json';
 import adaptionHistoricalDraft from '../data/adaptionHistoricalDraft.json';
 import AcademicReportControls from './AcademicReportControls';
+import ArchivedThreeModelReport from './ArchivedThreeModelReport';
+import BenchmarkUncertainty from './BenchmarkUncertainty';
 import './historicalBenchmark.css';
 
 const pct = (value: number) => (value * 100).toFixed(2) + '%';
@@ -43,6 +45,8 @@ export default function HistoricalBenchmark() {
         <p>{benchmark.dataset} · {integer(benchmark.correct)} correct / {integer(benchmark.samples)} held-out samples</p>
         <div className="hb-metrics">{metricLabels.map(([label, value]) => <article key={label}><span>{label}</span><strong>{pct(value)}</strong></article>)}</div>
       </section>
+      <ArchivedThreeModelReport />
+      <BenchmarkUncertainty />
       <section aria-labelledby="hb-visual">
         <h2 id="hb-visual">Historical observation breakdown</h2>
         <p>Archived image-chip labels, not counts of unique vessels or current traffic.</p>

@@ -11,7 +11,7 @@ dist = root / "frontend" / "dist"
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(dist)))
 Thread(target=server.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{server.server_port}/"
-views = ["intake", "datasets", "torch", "archive", "historical", "evidence", "presentation", "ships"]
+views = ["overview", "intake", "datasets", "torch", "archive", "historical", "evidence", "presentation", "ships"]
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", headless=True)
@@ -26,7 +26,7 @@ try:
             expect(visible).to_have_attribute("data-research-panel", view)
             nav = visible.locator(".research-nav")
             expect(nav).to_be_visible()
-            expect(nav.locator("a")).to_have_count(8)
+            expect(nav.locator("a")).to_have_count(len(views))
             expect(nav.locator("a[aria-current=page]")).to_have_count(1)
             assert parse_qs(urlparse(page.url).query)["view"] == [view]
             assert parse_qs(urlparse(page.url).query)["feed"] == ["demo"]

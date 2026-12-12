@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import './researchNavigation.css';
 
 const modules = [
+  ['overview', 'Overview'],
   ['intake', 'Folder intake'],
   ['datasets', 'Dataset Lab'],
   ['torch', 'PyTorch Lab'],

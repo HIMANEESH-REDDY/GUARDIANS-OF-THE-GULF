@@ -11,12 +11,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)); let ws,seq=0; const pending=ne
 async function wait(fn){for(let i=0;i<100;i++){const result=await fn();if(result)return result;await sleep(200);}throw Error('Timed out');}
 function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error(method+' timeout'));},15000);pending.set(id,m=>{clearTimeout(timer);m.error?reject(Error(m.error.message)):resolve(m.result);});ws.send(JSON.stringify({id,method,params}));});}
 async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value;}
-const views=['intake','datasets','torch','archive','historical'];
+const views=['overview','intake','datasets','torch','archive','historical','evidence','presentation','ships'];
 const visible='[data-research-panel]:not([hidden])';
 async function check(view){
   await wait(async()=>{try{return await evaluate("document.querySelector('"+visible+" .research-nav a[aria-current=page]')?.getAttribute('href') === '?view="+view+"'")}catch{return false}});
   const state=await evaluate("(()=>{const panel=document.querySelector('"+visible+"');const nav=panel.querySelector('.research-nav');return {active:nav.querySelectorAll('a[aria-current=page]').length,links:nav.querySelectorAll('a').length,main:!!panel.querySelector('main h1'),visible:document.querySelectorAll('"+visible+"').length,inactive:[...document.querySelectorAll('[data-research-panel][hidden]')].every(p=>p.inert&&getComputedStyle(p).display==='none'),width:document.documentElement.clientWidth,scroll:nav.scrollWidth,navWidth:nav.clientWidth}})()");
-  assert.equal(state.active,1);assert.equal(state.links,8);assert.equal(state.main,true);assert.equal(state.visible,1);assert(state.inactive);assert(state.scroll<=state.navWidth+1,'Navigation overflow');
+  assert.equal(state.active,1);assert.equal(state.links,views.length);assert.equal(state.main,true);assert.equal(state.visible,1);assert(state.inactive);assert(state.scroll<=state.navWidth+1,'Navigation overflow');
   console.log('PASS',view,state.width+'px');
 }
 async function go(view){await evaluate("document.querySelector('"+visible+" .research-nav a[href=\"?view="+view+"\"]').click()");await check(view);}
@@ -31,6 +31,14 @@ try{
   await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   await send('Page.navigate',{url:base+'/?view=intake'});await check('intake');
   await evaluate('window.researchNavSentinel=123');
+  await go('overview');
+  assert.equal(await evaluate("document.querySelector('[data-research-panel=overview] [data-benchmark-samples]').textContent"),'804');
+  assert.equal(await evaluate("document.querySelector('[data-research-panel=overview] [data-benchmark-accuracy]').textContent"),'99.88%');
+  await evaluate("document.querySelector('.sf-overview-toggle').click()");
+  assert.equal(await evaluate("document.querySelector('.sf-overview-toggle').getAttribute('aria-expanded')"),'false');
+  await evaluate("document.querySelector('.sf-overview-toggle').click()");
+  await go('intake');
+  assert.equal(await evaluate("!!document.querySelector('[data-research-panel=overview]')"),false);
   await go('datasets');
   await evaluate(`(async()=>{const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));const f=new File([blob],'sample.png',{type:'image/png'});Object.defineProperty(f,'webkitRelativePath',{value:'train/fruit/sample.png'});const dt=new DataTransfer();dt.items.add(f);const input=document.querySelector('#training');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));const epoch=document.querySelector('[data-research-panel="datasets"] input[type=number]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(epoch,'37');epoch.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
   await wait(()=>evaluate("document.querySelector('[data-research-panel=datasets] .lab-file-info b').textContent==='1'"));

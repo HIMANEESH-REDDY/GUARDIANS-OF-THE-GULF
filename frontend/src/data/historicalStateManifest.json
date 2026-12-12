@@ -1,0 +1,18 @@
+{
+  "capturedAt": "2026-12-12T10:13:17.607938+00:00",
+  "scope": "Separate official publication; byte integrity only",
+  "sources": [
+    {
+      "id": "ca-ag-2011-settlement",
+      "url": "https://oag.ca.gov/news/press-releases/attorney-general-kamala-d-harris-joins-federal-state-and-local-officials",
+      "finalUrl": "https://oag.ca.gov/news/press-releases/attorney-general-kamala-d-harris-joins-federal-state-and-local-officials",
+      "status": "captured",
+      "contentType": "text/html",
+      "bytes": 48950,
+      "sha256": "a144f0385b33cbb4e7a7d1712f4eb4d6af42459620bd022634caa70fc0c8c75b",
+      "file": "ca-ag-2011-settlement-a144f0385b33cbb4e7a7d1712f4eb4d6af42459620bd022634caa70fc0c8c75b.html",
+      "relatedSourceId": "doj-2011",
+      "relation": "Separate state government publication on the same settlement, not the original DOJ page."
+    }
+  ]
+}

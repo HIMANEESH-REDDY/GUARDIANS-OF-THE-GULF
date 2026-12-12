@@ -19,16 +19,16 @@ try:
         page.goto(url+"?feed=demo&view=evidence")
         page.get_by_role("button",name="Load documented historical case").click()
         expect(page.get_by_text("3 / 5 source snapshots captured",exact=False)).to_be_visible()
-        expect(page.get_by_text("2 separately captured alternate official publications",exact=False)).to_be_visible()
+        expect(page.get_by_text("3 separately captured alternate official publications",exact=False)).to_be_visible()
         print("PASS original coverage and alternate coverage remain separate",flush=True)
         urls=set(a.get_attribute("href") for a in page.get_by_role("link",name="Alternate official publication").all())
-        assert urls=={"https://www.epa.gov/sites/default/files/documents/oceft-overview-2011.pdf","https://response.restoration.noaa.gov/about/media/36-million-natural-resource-damages-settlement-cosco-busan.html"},urls
+        assert urls=={"https://www.epa.gov/sites/default/files/documents/oceft-overview-2011.pdf","https://response.restoration.noaa.gov/about/media/36-million-natural-resource-damages-settlement-cosco-busan.html","https://oag.ca.gov/news/press-releases/attorney-general-kamala-d-harris-joins-federal-state-and-local-officials"},urls
         print("PASS alternate source references",flush=True)
         with page.expect_download() as d:
             page.get_by_role("button",name="Export review JSON").click()
         data=json.loads(d.value.path().read_text(encoding="utf-8"))
         assert len(data["sourceSnapshots"])==5
-        assert len(data["alternatePublications"])==2
+        assert len(data["alternatePublications"])==3
         assert all(a["status"]=="captured" and len(a["sha256"])==64 for a in data["alternatePublications"])
         assert data["independentExpertReview"]=="Pending"
         print("PASS export preserves provenance and pending review",flush=True)

@@ -4,6 +4,7 @@ import './historicalBenchmark.css';
 import CaseExplanation from './CaseExplanation';
 import sourceManifest from '../data/historicalSourceManifest.json';
 import alternateManifest from '../data/historicalAlternateManifest.json';
+import stateManifest from '../data/historicalStateManifest.json';
 import { curatedArchive, margaraArchive, curatedArchives } from '../data/curatedArchive';
 export default function EvidenceFusion() {
   const [archive,setArchive]=useState<ArchiveCase>(demoArchive);
@@ -14,7 +15,7 @@ export default function EvidenceFusion() {
   const groups=consolidate(archive.records);
   const curated=curatedArchives.some(a=>archive===a);
   const sources=curated?sourceManifest.sources.filter(s=>archive.records.some(r=>r.reference===s.url)):[];
-  const alternatives=curated?alternateManifest.sources.filter(s=>sources.some(x=>x.id===s.relatedSourceId)):[];
+  const alternatives=curated?[...alternateManifest.sources,...stateManifest.sources].filter(s=>sources.some(x=>x.id===s.relatedSourceId)):[];
   function download() {
     const blob=new Blob([JSON.stringify({archive,independentExpertReview:'Pending',reviewPolicy:'Deferred for hackathon MVP',sourceSnapshots:sources,alternatePublications:alternatives,sourceReview:curated?'Official publisher pages manually reviewed 2026-12-12':'Not independently verified',claims:groups,limitations:'Declared origins are not independently verified. No automated legal determination.'},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='starforge-archive-review.json'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);

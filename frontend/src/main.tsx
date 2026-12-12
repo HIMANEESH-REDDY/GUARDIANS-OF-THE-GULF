@@ -12,10 +12,10 @@ const researchPages = {
   torch: lazy(() => import('./components/TorchLab')),
   datasets: lazy(() => import('./components/DatasetLab')),
   historical: lazy(() => import('./components/HistoricalBenchmark')),
+  evidence: lazy(() => import('./components/EvidenceFusion')),
+  presentation: lazy(() => import('./components/JudgePresentation')),
+  ships: lazy(() => import('./components/ShipInspection')),
 };
-const ShipInspection = lazy(() => import('./components/ShipInspection'));
-const JudgePresentation = lazy(() => import('./components/JudgePresentation'));
-const EvidenceFusion = lazy(() => import('./components/EvidenceFusion'));
 const App = lazy(() => import('./App'));
 
 function isResearchView(view: string | null): view is ResearchView {
@@ -27,7 +27,7 @@ function ResearchWorkspace({initial}: {initial: ResearchView}) {
   const [active, setActive] = useState(initial);
   const [visited, setVisited] = useState<ResearchView[]>([initial]);
   function activate(view: ResearchView) {
-    setVisited(previous => [...previous.filter(v => v !== view && v !== "archive" && v !== "historical" && v !== "overview"), view]);
+    setVisited(previous => [...previous.filter(v => v !== view && v !== "archive" && v !== "historical" && v !== "presentation" && v !== "ships" && v !== "overview"), view]);
     setActive(view);
   }
   useEffect(() => {
@@ -69,7 +69,7 @@ const initial = readView();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {isResearchView(initial) ? <ResearchWorkspace initial={initial} /> : <Suspense fallback={<p>Loading workspace...</p>}>
-      {initial === 'presentation' ? <JudgePresentation /> : initial === 'evidence' ? <EvidenceFusion /> : initial === 'ships' ? <ShipInspection /> : <App />}
+      <App />
     </Suspense>}
   </StrictMode>,
 );

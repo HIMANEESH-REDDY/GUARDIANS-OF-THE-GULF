@@ -8,6 +8,7 @@ const number = (value: number) => value.toLocaleString('en-US');
 
 export default function ResearchOverview() {
   const [expanded, setExpanded] = useState(true);
+  const href = (view: 'archive' | 'historical') => { const params = new URLSearchParams(location.search); params.set('view', view); return '?' + params.toString(); };
   const [[tn, fp], [fn, tp]] = benchmark.matrix;
   const distribution = [['No ship', tn + fp], ['Ship', fn + tp]] as const;
   return <main className={'sf-overview' + (expanded ? '' : ' sf-overview-collapsed')} aria-labelledby="sf-title">
@@ -22,7 +23,7 @@ export default function ResearchOverview() {
         <span className="sf-top-label">Frozen evaluation / read only</span>
       </header>
       <div className="sf-overview-body">
-        <div className="sf-title-row"><div><p className="sf-kicker">STARFORGE / MARITIME EVIDENCE INTELLIGENCE</p><h1 id="sf-title">Evidence overview<span>.</span></h1><p>Explore documented historical optical image classification and its limitations.</p></div><a className="sf-action" href="?view=historical">Open benchmark →</a></div>
+        <div className="sf-title-row"><div><p className="sf-kicker">STARFORGE / MARITIME EVIDENCE INTELLIGENCE</p><h1 id="sf-title">Evidence overview<span>.</span></h1><p>Explore documented historical optical image classification and its limitations.</p></div><a className="sf-action" href={href('historical')}>Open benchmark →</a></div>
         <div className="sf-summary" aria-label="Recorded evaluation summary">
           <div><span>Imagery</span><strong>Optical archive</strong><small>80 × 80 image chips</small></div>
           <div><span>Held-out samples</span><strong data-benchmark-samples>{number(benchmark.samples)}</strong><small>{number(benchmark.holdoutScenes)} distinct scene IDs</small></div>
@@ -49,13 +50,13 @@ export default function ResearchOverview() {
               <dt>Source commit</dt><dd><code>{benchmark.sourceCommit.slice(0, 7)}</code></dd>
             </dl>
             <div className="sf-limit"><strong>Uncertainty remains</strong><p>Confidence is not calibrated; external and geographic generalization are unverified. No image-level prediction is available here.</p></div>
-            <a className="sf-action sf-secondary" href="?view=historical">Review evidence and provenance →</a>
+            <a className="sf-action sf-secondary" href={href('historical')}>Review evidence and provenance →</a>
           </aside>
         </div>
         <section className="sf-workflow" aria-labelledby="sf-workflow-title"><div><p className="sf-kicker">03 / RESEARCH WORKFLOW</p><h2 id="sf-workflow-title">From archive to documented results</h2></div><div className="sf-workflow-steps">
-          <a href="?view=archive"><small>01</small><strong>Archive review</strong><span>Inspect recorded file integrity and evidence gaps.</span></a>
-          <a href="?view=historical"><small>02</small><strong>Model evaluation</strong><span>Review the confusion matrix and fixed metrics.</span></a>
-          <a href="?view=historical"><small>03</small><strong>Provenance & export</strong><span>Open the documented results and aggregate JSON export.</span></a>
+          <a href={href('archive')}><small>01</small><strong>Archive review</strong><span>Inspect recorded file integrity and evidence gaps.</span></a>
+          <a href={href('historical')}><small>02</small><strong>Model evaluation</strong><span>Review the confusion matrix and fixed metrics.</span></a>
+          <a href={href('historical')}><small>03</small><strong>Provenance & export</strong><span>Open the documented results and aggregate JSON export.</span></a>
         </div></section>
         <footer className="sf-overview-footer">Historical research only · No live observations, geographic positions or AIS-status conclusions.</footer>
       </div>

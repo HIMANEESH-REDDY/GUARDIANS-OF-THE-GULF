@@ -11,7 +11,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)); let ws,seq=0; const pending=ne
 async function wait(fn){for(let i=0;i<100;i++){const result=await fn();if(result)return result;await sleep(200);}throw Error('Timed out');}
 function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error(method+' timeout'));},15000);pending.set(id,m=>{clearTimeout(timer);m.error?reject(Error(m.error.message)):resolve(m.result);});ws.send(JSON.stringify({id,method,params}));});}
 async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value;}
-const views=['overview','intake','datasets','torch','archive','historical'];
+const views=['overview','intake','datasets','torch','archive','historical','evidence','presentation','ships'];
 const visible='[data-research-panel]:not([hidden])';
 async function check(view){
   await wait(async()=>{try{return await evaluate("document.querySelector('"+visible+" .research-nav a[aria-current=page]')?.getAttribute('href') === '?view="+view+"'")}catch{return false}});

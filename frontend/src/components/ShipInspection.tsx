@@ -4,6 +4,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {createWaterUpdater} from '../three/illustrativeWater';
+import ResearchNavigation from './ResearchNavigation';
 const ships=[
  {name:'Panamax container ship',file:'container-panamax.glb',length:262.2,beam:32.7,depth:12,source:'https://www.innerscene.com/tools/library/3d-parts/container-ship-loaded-5ee3b06d'},
  {name:'Offshore supply vessel',file:'offshore-supply.glb',length:86.7,beam:18,depth:5,source:'https://www.innerscene.com/tools/library/3d-parts/offshore-supply-vessel-338a99a7'}
@@ -33,6 +34,7 @@ export default function ShipInspection(){
   return()=>{dead=true;cancelAnimationFrame(frame);ro.disconnect();controls.dispose();if(model)dispose(model);dispose(water);env.dispose();r.dispose();r.domElement.remove();};
  },[ship]);
  return <div style={{height:'100dvh',background:'#101d29',color:'#e8f4fa',display:'flex',flexDirection:'column'}}>
+ <ResearchNavigation view="ships" status="Illustrative models"/>
  <header style={{display:'flex',alignItems:'center',gap:16,padding:'14px 22px',flexWrap:'wrap'}}><a href="./" style={{color:'#98e0ee'}}>Back to map</a><strong>STARFORGE / VESSEL STUDIO</strong><select aria-label="Ship model" value={choice} onChange={e=>setChoice(Number(e.target.value))}>{ships.map((s,i)=><option value={i} key={s.file}>{s.name}</option>)}</select><label><input type="checkbox" checked={wire} onChange={e=>setWire(e.target.checked)}/> Wireframe</label></header>
  <div ref={ref} style={{flex:1,minHeight:0,position:'relative'}}/>
  <footer style={{padding:'12px 22px',display:'flex',gap:18,flexWrap:'wrap'}}><strong>{ship.name}</strong><span>{ship.length} m × {ship.beam} m</span><span role="status">{status}</span><span>Illustrative waterline · not an identity-matched vessel</span><a href={ship.source} target="_blank" rel="noreferrer" style={{color:'#98e0ee'}}>Innerscene · CC0</a></footer>

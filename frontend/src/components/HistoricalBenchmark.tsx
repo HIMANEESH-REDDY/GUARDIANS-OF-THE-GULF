@@ -1,5 +1,6 @@
 import ResearchNavigation from './ResearchNavigation';
 import benchmark from '../data/historicalBenchmark.json';
+import adaptionHistoricalDraft from '../data/adaptionHistoricalDraft.json';
 import './historicalBenchmark.css';
 
 const pct = (value: number) => (value * 100).toFixed(2) + '%';
@@ -33,7 +34,7 @@ export default function HistoricalBenchmark() {
       <ResearchNavigation view="historical" status="Fixed archived results"/>
       <header className="hb-header">
         <div><p className="hb-kicker">STARFORGE / Research archive</p><h1 id="historical-title">Historical model evaluation</h1></div>
-        <a className="hb-button" href={window.location.pathname + '?' + new URLSearchParams({...Object.fromEntries(back),view:'evidence'}).toString()}>Evidence fusion</a><a className="hb-button" href={window.location.pathname + (back.size ? '?' + back.toString() : '')}>Back to dashboard</a>
+        <a className="hb-button" href={window.location.pathname + (back.size ? '?' + back.toString() : '')}>Back to dashboard</a>
       </header>
       <p className="hb-warning"><strong>HISTORICAL ONLY — NOT LIVE</strong><br />These are fixed, previously reproduced image-classification results. They are not current vessel observations, AIS assessments or confirmed violations.</p>
       <section aria-labelledby="hb-results">
@@ -90,6 +91,12 @@ export default function HistoricalBenchmark() {
           <button className="hb-button" type="button" onClick={exportBenchmark}>Export aggregate JSON</button>
         </section>
       </div>
+      <section aria-labelledby="hb-adaption">
+        <h2 id="hb-adaption">Adaption | Archived research report</h2>
+        <p><strong>Saved cloud-generated draft; not a new evaluation.</strong> The six numerical values were checked against the archived benchmark. External generalization and split independence are not certified by this draft.</p>
+        <p>{adaptionHistoricalDraft.text}</p>
+        <p>Provider: {adaptionHistoricalDraft.provider} | Model: {adaptionHistoricalDraft.model}. This page displays a saved draft only; no API call, local language model, credential, or raw image is required.</p>
+      </section>
       <section aria-labelledby="hb-limits"><h2 id="hb-limits">Limitations / pending validation</h2><ul>{benchmark.limitations.map(item => <li key={item}>{item}</li>)}</ul></section>
     </main>
   );

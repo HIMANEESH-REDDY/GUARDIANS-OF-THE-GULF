@@ -1,3 +1,4 @@
+import ResearchNavigation from './ResearchNavigation';
 import { useEffect, useRef, useState } from 'react';
 import { presentationReports, contradictionExample } from '../data/judgePresentation';
 import './judgePresentation.css';
@@ -38,6 +39,7 @@ export default function JudgePresentation(){
   const params=new URLSearchParams(window.location.search);params.set('view','evidence');
   const evidenceUrl=window.location.pathname+'?'+params.toString();
   return <main ref={scroll} className="jp" aria-labelledby="jp-title">
+    <ResearchNavigation view="presentation" status="Historical briefing"/>
     <header className="jp-header"><div><div className="jp-eyebrow">STARFORGE / Historical research</div><h1 id="jp-title">Evidence intelligence briefing</h1><p>Offline demonstration · historical documents only</p></div><a href={evidenceUrl}>Open evidence workspace</a></header>
     <div className="jp-body">
       <nav aria-label="Presentation steps" className="jp-nav">{steps.map((s,i)=><button key={s.title} aria-current={i===step?'step':undefined} onClick={()=>setStep(i)}><span className="jp-number">{String(i+1).padStart(2,'0')}</span><span>{s.title}<small>{s.time}</small></span></button>)}</nav>

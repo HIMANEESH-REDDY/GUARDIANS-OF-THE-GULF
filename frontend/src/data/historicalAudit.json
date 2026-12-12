@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "archive": "ship_800-871",
+  "auditedAt": "2026-12-12T09:47:47.892961+00:00",
+  "files": 72,
+  "arrays": 72,
+  "bytes": 1150030968,
+  "readableHeaders": 72,
+  "sizeConsistent": 72,
+  "hashed": 72,
+  "errors": 0,
+  "duplicateFiles": 0,
+  "duplicateGroups": 0,
+  "types": [
+    {
+      "rank": 3,
+      "dtype": "uint16",
+      "count": 72
+    }
+  ],
+  "documentationFiles": 0,
+  "labelStatus": "Not verified",
+  "provenanceStatus": "Not verified",
+  "benchmarkStatus": "No linked independently verified evaluation",
+  "scope": "Top-level regular files only; header, payload length and exact-byte hashing. No interpretation of array contents."
+}

@@ -1,0 +1,68 @@
+{
+  "capturedAt": "2026-12-12T09:55:03.368010+00:00",
+  "scope": "Snapshot byte integrity only; not publisher signature or expert review",
+  "sources": [
+    {
+      "id": "doj-2010",
+      "url": "https://www.justice.gov/archives/opa/pr/shipping-firm-sentenced-pay-10-million-causing-cosco-busan-oil-spill-and-coverup",
+      "status": "failed",
+      "error": "not expected HTML"
+    },
+    {
+      "id": "doj-2011",
+      "url": "https://www.justice.gov/archives/opa/pr/ship-owners-and-operators-pay-44-million-damages-and-penalties-2007-san-francisco-oakland-bay",
+      "status": "failed",
+      "error": "not expected HTML"
+    },
+    {
+      "id": "noaa-2017-assessment",
+      "url": "https://darrp.noaa.gov/oil-spills/assessing-cosco-busan-damage-10-years-ago",
+      "finalUrl": "https://darrp.noaa.gov/oil-spills/assessing-cosco-busan-damage-10-years-ago",
+      "status": "captured",
+      "contentType": "text/html",
+      "bytes": 41202,
+      "sha256": "256b31e87655f533812dd8c37325fc52efef7b0ddfff509497d568dcf1db72f9",
+      "file": "noaa-2017-assessment-256b31e87655f533812dd8c37325fc52efef7b0ddfff509497d568dcf1db72f9.html"
+    },
+    {
+      "id": "noaa-2017-overview",
+      "url": "https://darrp.noaa.gov/oil-spills/remembering-cosco-busan-overview-2007-oil-spill",
+      "finalUrl": "https://darrp.noaa.gov/oil-spills/remembering-cosco-busan-overview-2007-oil-spill",
+      "status": "captured",
+      "contentType": "text/html",
+      "bytes": 38630,
+      "sha256": "a5959876fb4f12a0291fea1260dadfb523f78c332f531d80f5c236ffc1a34094",
+      "file": "noaa-2017-overview-a5959876fb4f12a0291fea1260dadfb523f78c332f531d80f5c236ffc1a34094.html"
+    },
+    {
+      "id": "ntsb-2009",
+      "url": "https://www.ntsb.gov/investigations/AccidentReports/Reports/MAR0901.pdf",
+      "finalUrl": "https://www.ntsb.gov/investigations/AccidentReports/Reports/MAR0901.pdf",
+      "status": "captured",
+      "contentType": "application/pdf",
+      "bytes": 2179796,
+      "sha256": "fb18f3c3e2c4022627b89c0e84c72e76f3175b36c59d45b6e845ed61e6902e9c",
+      "file": "ntsb-2009-fb18f3c3e2c4022627b89c0e84c72e76f3175b36c59d45b6e845ed61e6902e9c.pdf"
+    },
+    {
+      "id": "noaa-2019-margara",
+      "url": "https://darrp.noaa.gov/ship-groundings/45m-primary-restoration-tv-margara-ship-grounding-site-puerto-rico",
+      "finalUrl": "https://darrp.noaa.gov/ship-groundings/45m-primary-restoration-tv-margara-ship-grounding-site-puerto-rico",
+      "status": "captured",
+      "contentType": "text/html",
+      "bytes": 34370,
+      "sha256": "5e40085591e7f28544e8e4fb8afcee85fdefcee5bb3dd7942a5eba01b1f973d3",
+      "file": "noaa-2019-margara-5e40085591e7f28544e8e4fb8afcee85fdefcee5bb3dd7942a5eba01b1f973d3.html"
+    },
+    {
+      "id": "noaa-2021-margara",
+      "url": "https://darrp.noaa.gov/ship-groundings/trustees-release-final-compensatory-restoration-plan-tv-margara-incident",
+      "finalUrl": "https://darrp.noaa.gov/ship-groundings/trustees-release-final-compensatory-restoration-plan-tv-margara-incident",
+      "status": "captured",
+      "contentType": "text/html",
+      "bytes": 37884,
+      "sha256": "4e87c853197622690e3856437252f0046a9523cffb42d36b54d04f591781f30f",
+      "file": "noaa-2021-margara-4e87c853197622690e3856437252f0046a9523cffb42d36b54d04f591781f30f.html"
+    }
+  ]
+}

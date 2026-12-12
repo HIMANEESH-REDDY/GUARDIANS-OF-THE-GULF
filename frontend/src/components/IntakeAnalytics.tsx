@@ -1,0 +1,32 @@
+import type {inventory,FileKind} from '../data/folderIntake';
+import './intakeAnalytics.css';
+import type {Quality} from '../data/intakeQuality';
+export type IntakeReport=ReturnType<typeof inventory>&{headers:{checked:number;readable:number;consistent:number;unsupported:number;types:Record<string,number>};auditedAt:string;quality:Quality};
+const kinds:Record<FileKind,string>={image:'Images',array:'Numeric arrays',table:'Tables',annotation:'Annotation candidates',document:'Documents',archive:'Archives',other:'Other'};
+const colors=['#76cfc7','#75a9ed','#b0a0e0','#e3b775','#83bd8f','#c9978d','#7c8a9f'];
+const number=(n:number)=>n.toLocaleString('en-US');
+const bytes=(n:number)=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(2)+' MB':Math.round(n/1024)+' KB';
+export default function IntakeAnalytics({report,onExport}:{report:IntakeReport;onExport:()=>void}){
+ const groups=(Object.keys(report.counts) as FileKind[]).map((k,i)=>({label:kinds[k],count:report.counts[k],color:colors[i]})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count);
+ let start=0;
+ const slices=groups.map(g=>{const end=start+g.count/Math.max(1,report.files)*100;const css=g.color+' '+start+'% '+end+'%';start=end;return css;});
+ const h=report.headers;
+ const rate=h.checked?Math.round(h.consistent/h.checked*100):null;
+ const checks=[{name:'Header readability',value:h.readable,total:h.checked},{name:'Payload length consistency',value:h.consistent,total:h.checked}];
+ return <div className="intake-results">
+ <div className="ia-result-title"><div><p className="lab-overline">02 / INVENTORY · ANALYTICS</p><h2>{report.folder}</h2><p>Scan completed · {new Date(report.auditedAt).toLocaleString()}</p></div><button className="ia-export" onClick={onExport}>Export audit JSON <span aria-hidden="true">↓</span></button></div>
+ <div className="ia-kpis">{[{name:'Total files',value:number(report.files),note:'Selected directory'},{name:'Dataset size',value:bytes(report.bytes),note:'On-device file size'},{name:'File extensions',value:number(report.suffixes.length),note:'Distinct formats'},{name:'NPY size consistency',value:rate===null?'—':rate+'%',note:rate===null?'Not applicable':h.consistent+' of '+h.checked+' checked'}].map(x=><article className="ia-kpi" key={x.name}><span>{x.name}</span><strong>{x.value}</strong><small>{x.note}</small></article>)}</div>
+ <div className="ia-grid">
+ <section className="lab-card ia-composition"><div className="ia-card-heading"><div><p className="lab-overline">COMPOSITION</p><h2>File type distribution</h2></div><span>By file count</span></div>
+ <div className="ia-chart-layout"><div className="ia-donut" role="img" aria-label={groups.map(g=>g.label+': '+g.count).join(', ')} style={{background:'conic-gradient('+slices.join(', ')+')'}}><div><strong>{number(report.files)}</strong><small>FILES</small></div></div><div className="ia-legend">{groups.map(g=><div key={g.label}><i style={{background:g.color}}/><span>{g.label}</span><b>{number(g.count)}</b><small>{(g.count/report.files*100).toFixed(1)}%</small></div>)}</div></div>
+ <h3>Extension breakdown</h3><div className="ia-extensions">{report.suffixes.map(([ext,n])=><div className="ia-extension" key={ext}><span>.{ext}</span><div className="ia-track"><i style={{width:(100*n/report.files)+'%'}}/></div><b>{number(n)}</b></div>)}</div></section>
+ <section className="lab-card ia-decision"><p className="lab-overline">03 / RECOMMENDED WORKFLOW</p><h2>{report.decision}</h2><p>{report.reason}</p><div className="ia-divider"/><h3>Readiness checklist</h3>
+ <div className="ia-check"><span className="ia-check-icon done">✓</span><div><strong>File inventory</strong><small>{report.files} files inventoried</small></div><em>Complete</em></div>
+ <div className="ia-check"><span className="ia-check-icon">?</span><div><strong>Documentation</strong><small>{report.counts.document} document files found</small></div><em>Review</em></div>
+ <div className="ia-check"><span className="ia-check-icon">?</span><div><strong>Labels & provenance</strong><small>Not independently verified</small></div><em>Pending</em></div>
+ <div className="ia-check"><span className="ia-check-icon">–</span><div><strong>Training</strong><small>No model run from intake</small></div><em>Not started</em></div></section>
+ </div>
+ {!!h.checked&&<section className="lab-card ia-integrity"><div className="ia-card-heading"><div><p className="lab-overline">NUMPY / STRUCTURAL VALIDATION</p><h2>Header integrity</h2></div><span>Header bytes only</span></div>
+ <div className="ia-integrity-body"><div><div className="ia-mini-metrics">{[['Headers checked',h.checked],['Readable',h.readable],['Size consistent',h.consistent],['Unsupported',h.unsupported]].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>{checks.map(c=><div className="ia-check-bar" key={c.name}><div><span>{c.name}</span><b>{c.value} / {c.total}</b></div><div className="ia-track"><i style={{width:(c.value/c.total*100)+'%'}}/></div></div>)}</div><div><h3>Numeric metadata</h3><div className="lab-table-scroll"><table><thead><tr><th>Type / rank</th><th>Files</th></tr></thead><tbody>{Object.entries(h.types).map(([k,v])=><tr key={k}><td>{k}</td><td>{v}</td></tr>)}</tbody></table></div></div></div></section>}
+ <section className="lab-card"><h2>Validation and documentation</h2><p>Signature checks are not complete file decoding. SHA-256 reads each file in 1 MiB chunks; exact-byte duplicate counts cover successfully hashed files.</p><div className="ia-kpis">{[["Signatures matched",report.quality.signatureMatched+" / "+report.quality.signatureChecked],["Signature mismatches",report.quality.signatureMismatch],["Exact duplicates",report.quality.duplicateFiles],["Hash coverage",report.quality.hashed+" / "+report.files]].map(([k,v])=><article className="ia-kpi" key={k}><span>{k}</span><strong>{v}</strong></article>)}</div><p>{report.quality.hashSkipped} files not hashed (read failures) · {report.quality.signatureUnknown} formats without signature checks · {report.quality.emptyFiles} empty files.</p><p>{report.quality.documentCandidates} document candidates · {report.quality.annotationCandidates} annotation candidates. Contents, license and labels require manual review.</p></section><aside className="lab-notice"><div><strong>What these results establish</strong><p>Extension-based inventory and bounded NPY structural checks only. No verified labels, content interpretation or model performance is inferred. Duplicate counts cover only hashed files.</p></div></aside></div>;
+}

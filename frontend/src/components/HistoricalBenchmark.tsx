@@ -31,7 +31,7 @@ export default function HistoricalBenchmark() {
     <main className="historical-benchmark" aria-labelledby="historical-title">
       <header className="hb-header">
         <div><p className="hb-kicker">STARFORGE / Research archive</p><h1 id="historical-title">Historical model evaluation</h1></div>
-        <a className="hb-button" href={window.location.pathname + (back.size ? '?' + back.toString() : '')}>Back to dashboard</a>
+        <a className="hb-button" href={window.location.pathname + '?' + new URLSearchParams({...Object.fromEntries(back),view:'evidence'}).toString()}>Evidence fusion</a><a className="hb-button" href={window.location.pathname + (back.size ? '?' + back.toString() : '')}>Back to dashboard</a>
       </header>
       <p className="hb-warning"><strong>HISTORICAL ONLY — NOT LIVE</strong><br />These are fixed, previously reproduced image-classification results. They are not current vessel observations, AIS assessments or confirmed violations.</p>
       <section aria-labelledby="hb-results">

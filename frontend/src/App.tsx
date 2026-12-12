@@ -428,6 +428,7 @@ export default function App() {
           />
         </label>
         <div className="top-actions">
+          <button type="button" className="ghost" onClick={()=>{window.location.href="?view=datasets";}}>Dataset Lab</button>
           <button type="button" className="ghost" onClick={() => { const params = new URLSearchParams(window.location.search); params.set('view', 'historical'); window.location.search = params.toString(); }}>Historical benchmark</button>
           <span className={`feed-pill mode-${loading ? "offline" : mode}`} role="status" aria-label={`Feed state: ${modeLabel}`}>
             <span className="dot" aria-hidden />

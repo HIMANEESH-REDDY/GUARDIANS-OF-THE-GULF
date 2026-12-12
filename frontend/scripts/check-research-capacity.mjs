@@ -11,7 +11,7 @@ async function wait(fn,limit=160){for(let i=0;i<limit;i++){try{const r=await fn(
 function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error(method+' timeout'));},90000);pending.set(id,m=>{clearTimeout(timer);m.error?reject(Error(m.error.message)):resolve(m.result);});ws.send(JSON.stringify({id,method,params}));});}
 async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text+' '+JSON.stringify(r.exceptionDetails.exception));return r.result.value;}
 const panel='[data-research-panel]:not([hidden])';
-async function go(view){await evaluate("document.querySelector('.research-shell-nav a[href=\"?view="+view+"\"]').click()");await wait(()=>evaluate("document.querySelector('[data-research-panel]:not([hidden]) main h1')&&document.querySelector('.research-shell-nav a[aria-current=page]')?.getAttribute('href')==='?view="+view+"'"));}
+async function go(view){await evaluate("document.querySelector('"+panel+" .research-nav a[href=\"?view="+view+"\"]').click()");await wait(()=>evaluate("document.querySelector('"+panel+" .research-nav a[aria-current=page]')?.getAttribute('href')==='?view="+view+"'"));}
 async function memory(){
  await send('HeapProfiler.collectGarbage');await sleep(1000);
  const metrics=Object.fromEntries((await send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));

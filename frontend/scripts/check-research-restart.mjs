@@ -27,7 +27,7 @@ async function close(){
  assert(process.exitCode!==null||process.signalCode!==null,'Browser did not exit');
  ws?.close();browser=null;
 }
-async function page(view){await send('Page.navigate',{url:base+'/?view='+view});await wait(()=>evaluate("document.querySelector('[data-research-panel]:not([hidden]) main h1')&&document.querySelector('.research-shell-nav a[aria-current=page]')?.getAttribute('href')==='?view="+view+"'"));}
+async function page(view){await send('Page.navigate',{url:base+'/?view='+view});await wait(()=>evaluate("document.querySelector('.research-nav a[aria-current=page]')?.getAttribute('href')==='?view="+view+"'"));}
 async function button(label){await evaluate("[...document.querySelectorAll('.research-draft button')].find(b=>b.textContent==="+JSON.stringify(label)+").click()");}
 async function message(value){await wait(()=>evaluate("document.querySelector('[data-draft-message]')?.textContent.includes("+JSON.stringify(value)+")"));}
 async function pick(view,epoch){

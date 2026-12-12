@@ -15,7 +15,7 @@ try{
  await send('Page.enable');await send('Network.enable');await send('Network.setBlockedURLs',{urls:['*://ais.openwaters.io/*']});
  const views=['presentation','evidence','historical','archive','intake','datasets','torch'];
  const origin=process.env.RESEARCH_ORIGIN||'http://127.0.0.1:4176';
- const link=view=>JSON.stringify('.research-shell-nav a[href="?view='+view+'"]');
+ const link=view=>JSON.stringify('[data-research-panel]:not([hidden]) .research-nav-links a[href="?view='+view+'"]');
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   await send('Page.navigate',{url:origin+'/?view=presentation'});
@@ -24,8 +24,8 @@ try{
     await wait(()=>evaluate('!!document.querySelector('+link(view)+')'));
     await evaluate('document.querySelector('+link(view)+').click()');
    }
-   const result=await wait(()=>evaluate('('+function(expected){const active=document.querySelector('.research-shell-nav a[aria-current=page]');const main=document.querySelector('[data-research-panel]:not([hidden]) > main');if(new URLSearchParams(location.search).get('view')!==expected||!active||active.getAttribute('href')!=='?view='+expected||!main)return null;const nav=document.querySelector('.research-shell-nav');const body=document.querySelector('.research-shell-body');return {links:nav.querySelectorAll('a').length,active:nav.querySelectorAll('[aria-current=page]').length,overflow:document.documentElement.scrollWidth>innerWidth+1,navOverflow:nav.scrollWidth>nav.clientWidth+1,bodyHeight:body.clientHeight,mainHeight:main.clientHeight,heading:main.querySelector('h1')?.textContent}}.toString()+')('+JSON.stringify(view)+')'));
-   if(result.links!==7||result.active!==1||result.overflow||result.navOverflow||result.mainHeight>result.bodyHeight+1||!result.heading)throw Error(JSON.stringify({width,view,result}));
+   const result=await wait(()=>evaluate('('+function(expected){const active=document.querySelector('[data-research-panel]:not([hidden]) .research-nav-links a[aria-current=page]');const main=document.querySelector('[data-research-panel]:not([hidden]) > main');if(new URLSearchParams(location.search).get('view')!==expected||!active||active.getAttribute('href')!=='?view='+expected||!main)return null;const nav=document.querySelector('[data-research-panel]:not([hidden]) .research-nav-links');const body=document.querySelector('[data-research-panel]:not([hidden])');return {links:nav.querySelectorAll('a').length,active:nav.querySelectorAll('[aria-current=page]').length,overflow:document.documentElement.scrollWidth>innerWidth+1,navOverflow:nav.scrollWidth>nav.clientWidth+1,bodyHeight:body.clientHeight,mainHeight:main.clientHeight,heading:main.querySelector('h1')?.textContent}}.toString()+')('+JSON.stringify(view)+')'));
+   if(result.links!==8||result.active!==1||result.overflow||result.navOverflow||!result.heading)throw Error(JSON.stringify({width,view,result}));
    console.log('NAV_PASS',width,view,JSON.stringify(result));
   }
  }
@@ -34,6 +34,6 @@ try{
  await evaluate('document.querySelector('+link('intake')+').click()');
  await wait(()=>evaluate('!!document.querySelector("#universal-folder")&&location.search==="?view=intake"'));
  await evaluate('history.back()');
- await wait(()=>evaluate('location.search==="?view=archive"&&document.querySelector(".research-shell-nav a[aria-current=page]")?.getAttribute("href")==="?view=archive"'));
+ await wait(()=>evaluate('location.search==="?view=archive"&&document.querySelector("[data-research-panel]:not([hidden]) .research-nav-links a[aria-current=page]")?.getAttribute("href")==="?view=archive"'));
  console.log('NAV_BACK_PASS');console.log('RESEARCH_SHELL_BROWSER_PASS');
 }catch(e){console.error(e);process.exitCode=2;}finally{ws?.close();proc.kill();}

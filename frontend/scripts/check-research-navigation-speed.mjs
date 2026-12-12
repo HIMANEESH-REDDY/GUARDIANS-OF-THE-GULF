@@ -21,8 +21,8 @@ try{
  const results=[];
  for(const view of views.slice(1)){
   const before=performance.now();
-  await evaluate('document.querySelector('+JSON.stringify('.research-shell-nav a[href="?view='+view+'"]')+').click()');
-  const state=await wait(()=>evaluate('('+function(expected){const a=document.querySelector('.research-shell-nav a[aria-current=page]');const main=document.querySelector('[data-research-panel]:not([hidden]) > main');return location.search==='?view='+expected&&a?.getAttribute('href')==='?view='+expected&&main?.querySelector('h1')?{origin:performance.timeOrigin,heading:main.querySelector('h1').textContent}:null}.toString()+')('+JSON.stringify(view)+')'));
+  await evaluate('document.querySelector('+JSON.stringify('[data-research-panel]:not([hidden]) .research-nav-links a[href="?view='+view+'"]')+').click()');
+  const state=await wait(()=>evaluate('('+function(expected){const a=document.querySelector('[data-research-panel]:not([hidden]) .research-nav-links a[aria-current=page]');const main=document.querySelector('[data-research-panel]:not([hidden]) > main');return location.search==='?view='+expected&&a?.getAttribute('href')==='?view='+expected&&main?.querySelector('h1')?{origin:performance.timeOrigin,heading:main.querySelector('h1').textContent}:null}.toString()+')('+JSON.stringify(view)+')'));
   results.push({view,ms:Math.round(performance.now()-before),reloaded:state.origin!==previous});previous=state.origin;
  }
  console.log('NAVIGATION_TIMINGS',JSON.stringify(results));

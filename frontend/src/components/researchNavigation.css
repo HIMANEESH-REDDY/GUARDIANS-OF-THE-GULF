@@ -4,3 +4,5 @@
 @media(max-width:700px){.research-nav{padding:12px;gap:8px}.research-nav-brand{flex:1}.research-nav-links{order:2;flex-basis:100%}.research-nav-links a{padding:7px 9px}.research-nav-status{max-width:45%;text-align:right}}
 
 .jp .research-nav{margin-bottom:18px}.research-workspace [data-research-panel][hidden]{display:none!important}@media print{.research-nav{display:none!important}.research-workspace,[data-research-panel]:not([hidden]){height:auto!important;overflow:visible!important}}
+
+.research-connection{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:11px;color:#b9cbdc}.research-connection[data-connection=online]{color:#9fe5c4}.research-connection[data-connection=offline]{color:#efbf76}.research-connection button{font-size:11px;padding:4px 8px}.research-connection span{overflow-wrap:anywhere}@media(max-width:700px){.research-connection{flex-basis:100%;order:3}}

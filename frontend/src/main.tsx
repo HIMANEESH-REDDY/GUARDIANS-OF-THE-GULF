@@ -1,6 +1,7 @@
 import { StrictMode, lazy, Suspense, useEffect, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
+import ResearchConnectionProvider from './components/ResearchConnectionProvider';
 import type { ResearchView } from './components/ResearchNavigation';
 import { ResearchLoading, ResearchBoundary } from './components/ResearchShell';
 import { isResearchView as isOfflineResearchView } from './data/researchNavigation';
@@ -70,7 +71,7 @@ function ResearchWorkspace({initial}: {initial: ResearchView}) {
 const initial = readView();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isResearchView(initial) ? <ResearchWorkspace initial={initial} /> : <Suspense fallback={<p>Loading workspace...</p>}>
+    {isResearchView(initial) ? <ResearchConnectionProvider><ResearchWorkspace initial={initial} /></ResearchConnectionProvider> : <Suspense fallback={<p>Loading workspace...</p>}>
       <App />
     </Suspense>}
   </StrictMode>,

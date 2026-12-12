@@ -1,0 +1,44 @@
+{
+  "scope": "historical pre-cropped optical image classification",
+  "source_archive_sha256": "e58ce1af5ca48011e7d7308302ca617309f1a3166d1ca8f75ddcd438ae98af84",
+  "source_images": 4000,
+  "source_unique_images": 4000,
+  "source_unique_scene_ids": 434,
+  "splits": {
+    "train": {
+      "samples": 3196,
+      "source_pixel_matches": 3196,
+      "source_label_matches": 3196,
+      "unique_scene_ids": 347,
+      "class_counts": {
+        "no_ship": 2411,
+        "ship": 785
+      },
+      "model_input_checksum_match": true,
+      "sha256": "cb1ac608751d996a94b93d33cfeadb4f5ef5740ff9799113ffdea11b6c3268dc"
+    },
+    "holdout": {
+      "samples": 804,
+      "source_pixel_matches": 804,
+      "source_label_matches": 804,
+      "unique_scene_ids": 87,
+      "class_counts": {
+        "no_ship": 589,
+        "ship": 215
+      },
+      "model_input_checksum_match": true,
+      "sha256": "8f283a672bc952da6f70f5547dfd8b01bcc709e6bb70036bdac8dc1fc7c903c5"
+    }
+  },
+  "shared_scene_ids": 0,
+  "shared_exact_decoded_images": 0,
+  "unassigned_source_images": 0,
+  "all_source_images_accounted_for": true,
+  "scene_id_independence_pass": true,
+  "limitations": [
+    "Scene IDs are extracted from original archive filenames; separate IDs do not establish geographic independence.",
+    "Near-duplicate, overlapping footprints, cross-acquisition dependence and model-selection exposure to the holdout are not ruled out by this audit.",
+    "The dataset does not establish AIS status or legality.",
+    "No model retraining performed."
+  ]
+}

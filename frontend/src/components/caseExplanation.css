@@ -1,0 +1,15 @@
+.evidence-fusion .ce-overview{padding:clamp(16px,2.5vw,28px);border-color:#49617c}
+.ce-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.evidence-fusion .ce-header h2{font-size:clamp(21px,3vw,28px)}
+.ce-tag{border:1px solid #58718a;border-radius:6px;padding:5px 10px;font-size:12px;color:#c0d2e3}
+.ce-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-top:14px}
+.ce-metrics article{display:grid;gap:6px;padding:14px;border:1px solid #304256;border-radius:8px;background:#101b2a}
+.ce-metrics span,.ce-period,.ce-claim small{color:#c0d2e3}
+.ce-metrics strong{font-size:27px;font-variant-numeric:tabular-nums}
+.ce-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.ce-layout h3{font-size:16px;margin:0 0 12px}
+.ce-claim{padding:12px 0;border-top:1px solid #304256}
+.ce-claim h4{font-size:15px;margin:0;text-transform:none}
+.ce-layout aside{align-self:start;background:#101b2a;padding:16px;border-radius:8px}
+.ce-layout .ce-limits{display:block}.ce-limits dt{color:#a9bed0;font-size:13px}.ce-limits dd{margin:2px 0 12px}
+@media(max-width:760px){.ce-layout{grid-template-columns:1fr}}

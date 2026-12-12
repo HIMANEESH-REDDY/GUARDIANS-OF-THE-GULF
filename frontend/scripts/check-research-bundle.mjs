@@ -14,7 +14,7 @@ function closure(key, seen = new Set()) {
   for (const dep of manifest[key].imports ?? []) closure(dep, seen);
   return seen;
 }
-for (const route of [entry, 'src/components/DatasetLab.tsx', 'src/components/FolderIntake.tsx', 'src/components/TorchLab.tsx']) {
+for (const route of [entry, 'src/components/ResearchOverview.tsx', 'src/components/DatasetLab.tsx', 'src/components/FolderIntake.tsx', 'src/components/TorchLab.tsx']) {
   const keys = [...closure(route)];
   const bytes = keys.reduce((sum, k) => sum + fs.statSync(path.join(root, manifest[k].file)).size, 0);
   assert(bytes <= 300000, route + ' exceeds 300 kB static JS budget: ' + bytes);

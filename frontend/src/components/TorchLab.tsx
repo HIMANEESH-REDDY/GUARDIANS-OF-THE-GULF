@@ -1,3 +1,4 @@
+import BrowserReportArchive,{evaluationSummary} from './BrowserReportArchive';
 import ResearchDraftControls from './ResearchDraftControls';
 import {loadEpochs,storeEpochs} from '../data/researchSettings';
 import ResearchNavigation from './ResearchNavigation';
@@ -5,7 +6,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {Metrics} from '../data/datasetLab';
 import './datasetLab.css';
 import ExperimentAnalytics from './ExperimentAnalytics';
-import {loadHistory,saveExperiment,clearHistory} from '../data/experimentHistory';
+import {loadHistory,validExperiment,type Experiment} from '../data/experimentHistory';
 
 type Job={state:string;progress:number;loss:number[];counts:{label:string;train:number;test:number}[];metrics:Metrics|null;message:string};
 type Health={torch:string;device:string;labels:string[];max_images:number};
@@ -20,14 +21,22 @@ function encode(f:File){return new Promise<string>((resolve,reject)=>{const r=ne
 export default function TorchLab({onRelease}: {onRelease?:()=>void} = {}){
  const [health,setHealth]=useState<Health|null>(null),[train,setTrain]=useState<File[]>([]),[test,setTest]=useState<File[]>([]);
  const [epochs,setEpochs]=useState(()=>loadEpochs("torch",8,30)),[job,setJob]=useState<Job|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [history,setHistory]=useState(()=>loadHistory(localStorage));
+ const [history,setHistory]=useState<Experiment[]>([]),[historyError,setHistoryError]=useState(""),[historyReady,setHistoryReady]=useState(false);
  const id=useRef<string|null>(null),alive=useRef(true),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
- useEffect(()=>{alive.current=true;request<Health>('/health').then(h=>{if(alive.current)setHealth(h);}).catch(()=>{if(alive.current)setError('Start the local Python research service on port 4176.');});
+ async function refreshHistory(){
+  try{const runs=await request<unknown>('/experiments');if(!Array.isArray(runs)||!runs.every(validExperiment))throw Error('Invalid history response');if(alive.current){setHistory(runs);setHistoryReady(true);setHistoryError('');}}
+  catch(e){if(alive.current){setHistoryReady(false);setHistoryError('SQLite history unavailable: '+String(e));}}
+ }
+ async function clearSavedHistory(){
+  try{await request('/experiments',{method:'DELETE'});await refreshHistory();}
+  catch(e){if(alive.current)setHistoryError(String(e));}
+ }
+ useEffect(()=>{alive.current=true;void refreshHistory();request<Health>('/health').then(h=>{if(alive.current)setHealth(h);}).catch(()=>{if(alive.current)setError('Start the local Python research service on port 4176.');});
  return()=>{alive.current=false;if(timer.current)clearTimeout(timer.current);if(id.current)void request('/jobs/'+id.current+'/cancel',{method:'POST'}).catch(()=>{});};},[]);
  function reset(){setJob(null);setError('');}
  async function poll(jobId:string){
   try{const data=await request<Job>('/jobs/'+jobId);if(!alive.current)return;setJob(data);
-   if(['validating','training'].includes(data.state)){timer.current=setTimeout(()=>void poll(jobId),350);}else{setBusy(false);id.current=null;if(data.state==="completed"&&data.metrics){try{setHistory(saveExperiment(localStorage,{id:jobId,createdAt:new Date().toISOString(),epochs:data.loss.length,loss:data.loss,metrics:data.metrics,counts:data.counts,engine:"Compact CNN / CPU"}));}catch(e){setError("History save failed: "+String(e));}}}}
+   if(['validating','training'].includes(data.state)){timer.current=setTimeout(()=>void poll(jobId),350);}else{setBusy(false);id.current=null;if(data.state==="completed"&&data.metrics){await refreshHistory();}}}
   catch(e){if(alive.current){setError(String(e));setBusy(false);}}
  }
  async function start(){
@@ -52,5 +61,7 @@ export default function TorchLab({onRelease}: {onRelease?:()=>void} = {}){
  <section className="lab-card"><h2>Training setup</h2><div className="lab-model"><span>MODEL</span><strong>Compact convolutional network</strong><small>3 convolution layers · random initialization · CPU</small></div><label className="lab-epoch">Epochs <input type="number" min="1" max="30" value={epochs} disabled={busy} onChange={e=>{const value=Number(e.target.value);setEpochs(value);reset();storeEpochs("torch",value,30);}}/></label><button className="lab-primary" disabled={!health||busy||!train.length||!test.length||!Number.isInteger(epochs)||epochs<1||epochs>30} onClick={start}>{busy?'Running…':'Validate & train CNN'}</button>{busy&&id.current&&<button onClick={()=>void request('/jobs/'+id.current+'/cancel',{method:'POST'}).catch(e=>setError(String(e)))}>Cancel training</button>}<div className="lab-progress-head"><span>Run progress</span><b>{Math.round((job?.progress??0)*100)}%</b></div><progress max={1} value={job?.progress??0}/><p role="status">{job?.message??(busy?'Preparing images':'Ready')}</p>{error&&<p role="alert" className="lab-error">{error}</p>}</section></div>
  <section className="lab-card"><h2>Training loss</h2><div className="lab-loss"><strong>{loss.at(-1)?.toFixed(4)??'—'}</strong><span>{loss.length} epochs recorded</span></div><div className="lab-plot"><svg viewBox="0 0 760 160" className="lab-chart" preserveAspectRatio="none" role="img" aria-label="Cross entropy">{[12,48,84,120,156].map(y=><line key={y} x1="0" x2="760" y1={y} y2={y} stroke="#283b4d"/>)}<polyline fill="none" stroke="#75ddd3" strokeWidth="2" points={loss.map((v,i)=>[6+i/Math.max(1,epochs-1)*748,150-v/max*136].join(',')).join(' ')}/></svg>{!loss.length&&<div className="lab-plot-empty">Awaiting training data</div>}</div></section>
  <section className="lab-card"><h2>Holdout evaluation</h2><div className="lab-metrics">{[['Accuracy',m?.accuracy],['Macro precision',m?.precision],['Macro recall',m?.recall],['Macro F1',m?.f1]].map(([label,v])=><div key={String(label)}><span>{label}</span><strong>{typeof v==='number'?pct(v):'—'}</strong></div>)}</div>{m&&<><h3>Confusion matrix (actual rows / predicted columns)</h3><div className="lab-table-scroll"><table><thead><tr><th>Class</th>{m.labels.map(l=><th key={l}>{l}</th>)}</tr></thead><tbody>{m.matrix.map((row,i)=><tr key={m.labels[i]}><th>{m.labels[i]}</th>{row.map((v,j)=><td key={j} className={i===j?'lab-diagonal':''}>{v}</td>)}</tr>)}</tbody></table></div></>}<p>Metrics are not evidence of generalization. No live feeds, location data, model serving or checkpoint exports.</p></section>
- <ExperimentAnalytics history={history} onClear={()=>{try{clearHistory(localStorage);setHistory([]);}catch(e){setError(String(e));}}}/></div></main>;
+ {historyError&&<p role="alert" className="lab-error">{historyError}</p>}
+ {loadHistory(localStorage).length>0&&<section className="lab-card"><h2>Previous browser reports</h2><p>Existing full browser-only reports are retained. You can import numeric summaries below.</p><button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(loadHistory(localStorage),null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='legacy-research-experiments.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Export previous browser reports</button></section>}
+ <BrowserReportArchive kind="legacy" reports={loadHistory(localStorage).flatMap(e=>evaluationSummary("legacy",e.epochs,e.metrics))}/><ExperimentAnalytics history={history} onClear={()=>void clearSavedHistory()} canClear={historyReady&&!busy}/></div></main>;
 }

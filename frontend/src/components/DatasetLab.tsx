@@ -1,3 +1,4 @@
+import BrowserReportArchive,{evaluationSummary} from './BrowserReportArchive';
 import ResearchDraftControls from './ResearchDraftControls';
 import {loadEpochs,storeEpochs} from '../data/researchSettings';
 import ResearchNavigation from './ResearchNavigation';
@@ -66,6 +67,6 @@ export default function DatasetLab({onRelease}: {onRelease?:()=>void} = {}){
  <section className="lab-card"><div className="lab-section-top"><div><p className="lab-overline">04 · HOLDOUT RESULTS</p><h2>Model evaluation</h2></div><button className="lab-export" disabled={!metrics} onClick={download}><Icon name="download" size={16}/> Export JSON</button></div><p>{metrics?'Measured on '+metrics.count+' held-out images.':'Complete a run to unlock measured evaluation results.'}</p><div className="lab-metrics">{[['Accuracy',metrics?.accuracy],['Macro precision',metrics?.precision],['Macro recall',metrics?.recall],['Macro F1',metrics?.f1]].map(([label,value])=><div key={String(label)}><span>{label}</span><strong>{typeof value==='number'?pct(value):'—'}</strong><small>Held-out evaluation</small></div>)}</div>
  {metrics&&<><h3>Confusion matrix</h3><div className="lab-table-scroll"><table><thead><tr><th>Actual / predicted</th>{metrics.labels.map(l=><th key={l}>{l}</th>)}</tr></thead><tbody>{metrics.matrix.map((row,i)=><tr key={metrics.labels[i]}><th>{metrics.labels[i]}</th>{row.map((n,j)=><td key={j} className={i===j?'lab-diagonal':''}>{n}</td>)}</tr>)}</tbody></table></div></>}
  <p>Results apply only to the supplied split, not generalization or production readiness.</p></section>
- <aside className="lab-notice"><Icon name="lock"/><div><strong>Research boundaries</strong><p>Use benign classroom image collections, such as fruit or flowers. This is a global color-histogram baseline, not deep vision training. No object localization, live-feed integration or server uploads.</p></div></aside>
+ <BrowserReportArchive kind="baseline" reports={metrics?evaluationSummary("baseline",epochs,metrics):[]}/><aside className="lab-notice"><Icon name="lock"/><div><strong>Research boundaries</strong><p>Use benign classroom image collections, such as fruit or flowers. This is a global color-histogram baseline, not deep vision training. No object localization, live-feed integration or server uploads.</p></div></aside>
  </div></main>;
 }

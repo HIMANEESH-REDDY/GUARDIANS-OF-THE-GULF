@@ -1,4 +1,5 @@
 export const researchViews = [
+  { id: 'overview', label: 'Research overview', group: 'Historical research' },
   { id: 'presentation', label: 'Overview', group: 'Historical research' },
   { id: 'evidence', label: 'Evidence archive', group: 'Historical research' },
   { id: 'historical', label: 'Benchmark report', group: 'Historical research' },

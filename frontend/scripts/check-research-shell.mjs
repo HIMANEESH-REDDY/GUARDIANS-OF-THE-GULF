@@ -25,7 +25,7 @@ try{
     await evaluate('document.querySelector('+link(view)+').click()');
    }
    const result=await wait(()=>evaluate('('+function(expected){const active=document.querySelector('[data-research-panel]:not([hidden]) .research-nav-links a[aria-current=page]');const main=document.querySelector('[data-research-panel]:not([hidden]) > main');if(new URLSearchParams(location.search).get('view')!==expected||!active||active.getAttribute('href')!=='?view='+expected||!main)return null;const nav=document.querySelector('[data-research-panel]:not([hidden]) .research-nav-links');const body=document.querySelector('[data-research-panel]:not([hidden])');return {links:nav.querySelectorAll('a').length,active:nav.querySelectorAll('[aria-current=page]').length,overflow:document.documentElement.scrollWidth>innerWidth+1,navOverflow:nav.scrollWidth>nav.clientWidth+1,bodyHeight:body.clientHeight,mainHeight:main.clientHeight,heading:main.querySelector('h1')?.textContent}}.toString()+')('+JSON.stringify(view)+')'));
-   if(result.links!==8||result.active!==1||result.overflow||result.navOverflow||!result.heading)throw Error(JSON.stringify({width,view,result}));
+   if(result.links!==9||result.active!==1||result.overflow||result.navOverflow||!result.heading)throw Error(JSON.stringify({width,view,result}));
    console.log('NAV_PASS',width,view,JSON.stringify(result));
   }
  }

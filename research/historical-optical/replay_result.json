@@ -1,0 +1,25 @@
+{
+  "scope": "fixed historical optical holdout only",
+  "torch": "2.10.0+cpu",
+  "samples": 804,
+  "matched_predictions": 804,
+  "matched_review_decisions": 804,
+  "max_score_error": 0.0000011622905731201172,
+  "matrix": [
+    [
+      589,
+      0
+    ],
+    [
+      1,
+      214
+    ]
+  ],
+  "accuracy": 0.9987562189054726,
+  "precision": 1,
+  "recall": 0.9953488372093023,
+  "f1": 0.9976689976689976,
+  "fpr": 0,
+  "abstentions": 1,
+  "errors_not_abstained": 1
+}

@@ -1,4 +1,11 @@
-import type { FeedStatus, MaritimeAdapter, MaritimeSnapshot, VesselObservation } from '../types';
+import type {
+  FeedStatus,
+  MaritimeAdapter,
+  MaritimeSnapshot,
+  MlPredictionSummary,
+  ReviewItem,
+  VesselObservation,
+} from '../types';
 import { buildDemoSnapshot } from './demo';
 
 import { isValidObservation } from './observation';
@@ -40,7 +47,13 @@ function sanitizeSnapshot(raw: unknown): MaritimeSnapshot {
       );
     }
   }
-  return { vessels, reviews, tracks, latestObservedAt: r.latestObservedAt };
+  return {
+    vessels,
+    reviews,
+    tracks,
+    latestObservedAt: r.latestObservedAt,
+    attribution: typeof r.attribution === 'string' ? r.attribution : undefined,
+  };
 }
 
 /** Synthetic demo feed. Explicitly labeled; never presented as live. */
@@ -102,6 +115,48 @@ export class ApiMaritimeAdapter implements MaritimeAdapter {
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+    };
+  }
+  async updateReview(
+    reviewId: string,
+    patch: Partial<Pick<ReviewItem, 'status' | 'notes'>>,
+  ): Promise<ReviewItem> {
+    const res = await fetch(`${this.baseUrl.replace(/\/$/, '')}/api/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(patch),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error(`Review update failed (${res.status})`);
+    return (await res.json()) as ReviewItem;
+  }
+  async scoreVessel(vesselId: string): Promise<MlPredictionSummary> {
+    const res = await fetch(`${this.baseUrl.replace(/\/$/, '')}/api/vessels/${encodeURIComponent(vesselId)}/score`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error(`ML scoring failed (${res.status})`);
+    const raw = (await res.json()) as {
+      disabling_risk_prob: number;
+      decision_threshold: number;
+      supervised_disabling_flagged: boolean;
+      unsupervised_anomaly_score: number;
+      unsupervised_anomaly_flag: boolean;
+      observation_status: string;
+      confidence: string;
+      model_scope: string;
+    };
+    return {
+      disablingRiskProb: raw.disabling_risk_prob,
+      decisionThreshold: raw.decision_threshold,
+      supervisedDisablingFlagged: raw.supervised_disabling_flagged,
+      unsupervisedAnomalyScore: raw.unsupervised_anomaly_score,
+      unsupervisedAnomalyFlag: raw.unsupervised_anomaly_flag,
+      observationStatus: raw.observation_status,
+      confidence: raw.confidence,
+      modelScopeNote: raw.model_scope,
+      scoredAt: new Date().toISOString(),
     };
   }
 }

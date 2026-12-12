@@ -1,64 +1,83 @@
-# STARFORGE | Guardians of the Gulf
+# OceanSentinel AI — Guardians of the Gulf
 
-**Maritime evidence intelligence and applied computer vision**
+Maritime behavioral intelligence platform integrating the **STARFORGE** React/Vite/Three.js dashboard with a **FastAPI** backend, **SQLite** persistence (via a modular repository interface), and the pre-trained **OceanSentinel AI** behavioral ML pipeline.
 
-STARFORGE is a civilian maritime research prototype that brings historical case records, source provenance and archived satellite-image research into one interactive workspace. Its objective is to make fragmented information easier to examine, compare and communicate without presenting uncertain evidence as established fact.
+## Architecture Overview
 
-## The problem
+- `models/`: Pre-trained `oceansentinel_model.joblib`, `metrics.json`, and `sample_scored.csv` (reused verbatim without retraining).
+- `src/ml/`: Feature engineering (`features.py`), inference (`score_vessels()` in `predict.py`), and training reference (`train.py`).
+- `src/backend/`:
+  - `config.py`: Environment-variable configuration (`.env.example`).
+  - `schemas.py`: Pydantic contracts matching `frontend/src/types.ts` (`ApiMaritimeAdapter`) and ML prediction payloads.
+  - `repository.py` & `sqlite_repository.py`: Abstract `MaritimeRepository` interface and `SQLiteMaritimeRepository` implementation, allowing future migration to Supabase or Firebase without changing API routes or the frontend.
+  - `ml_service.py`: Startup model loader and validated wrapper around `score_vessels()`.
+  - `seed.py`: Initial synthetic Gulf / Indian Ocean vessel profiles scored dynamically by the trained ML model on first startup.
+  - `routes.py` & `app.py`: FastAPI endpoints and Vite CORS middleware.
+- `src/main.py`: FastAPI ASGI entry point (`uvicorn src.main:app`).
+- `frontend/`: React + TypeScript + Vite dashboard connected via `VITE_MARITIME_API_URL`.
+- `research/historical-optical/`: Frozen historical optical benchmark verification assets.
 
-Maritime incidents often leave behind records across multiple agencies, reports and archives. Different accounts can overlap, conflict or omit important context. STARFORGE explores how a unified interface can improve the transparency and traceability of historical research.
+## Model Scope & Data Integrity
 
-## Platform capabilities
+- The ML pipeline evaluates **aggregated AIS behavioral and vessel-registry consistency features** using two complementary models:
+  1. **Supervised (`HistGradientBoostingClassifier`)**: Estimates probability of an AIS-disabling anomaly (`> 12h`), evaluated against the tuned `decision_threshold` (`0.9089` in `models/metrics.json`).
+  2. **Unsupervised (`IsolationForest`)**: Flags multi-source behavioral outliers (`unsupervised_anomaly_score` and `unsupervised_anomaly_flag`).
+- This behavioral model **does not** detect vessels from raw SAR imagery.
+- Seeded/demo vessels are explicitly labeled `synthetic: true` and `mode: "demo"` — they are never presented as live vessel traffic.
 
-| Workspace | Purpose |
-| --- | --- |
-| Evidence Fusion | Consolidates historical records into claim groups, exposes disagreements and preserves source references. |
-| Case Explorer | Searches and filters records, links explanations to supporting evidence, and distinguishes documented outcomes from unresolved claims. |
-| Historical Benchmark | Presents recorded optical image classification metrics, a confusion matrix and evaluation limitations. |
-| Research Lab | Provides local dataset inventory, an educational CPU-based training workflow and experiment analytics. |
-| Reporting | Exports structured evidence reviews and generates a printable historical case briefing. |
+## Running Locally
 
-Curated historical cases, user-supplied records and synthetic examples are explicitly distinguished throughout the evidence workflow.
+### 1. Backend (FastAPI + SQLite + ML)
 
-## Architecture
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 
-| Layer | Technology and responsibility |
-| --- | --- |
-| Interface | React 19, TypeScript and Vite; interactive workspaces and reporting. |
-| Evidence processing | Typed archive parsing, deterministic claim consolidation, search and provenance-aware explanations. |
-| Local research service | Python, FastAPI and PyTorch; bounded dataset processing and educational model experiments. |
-| Verification | Vitest, Python tests, Playwright browser checks and archived source integrity manifests. |
+uvicorn src.main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-The historical evidence interface supports offline review. The research service runs locally; educational training outputs are not connected to the maritime map.
+Verify backend health in another terminal:
 
-## Recorded research results
+```bash
+curl http://127.0.0.1:8000/api/health
+curl http://127.0.0.1:8000/api/status
+```
 
-A separate archived optical image-chip experiment evaluated a MobileNetV3-based classifier on 804 held-out 80 x 80 images, following training on 3,196 images.
+### 2. Frontend (React + Vite)
 
-| Metric | Recorded result |
-| --- | ---: |
-| Accuracy | 99.88% (803/804) |
-| Precision | 100.00% |
-| Recall | 99.53% |
-| F1 score | 99.77% |
-| False-positive rate | 0.00% |
-| Median CPU inference latency | 3.81 ms |
+```bash
+cd frontend
+npm install
+VITE_MARITIME_API_URL=http://127.0.0.1:8000 npm run dev
+```
 
-Independent replay of the supplied checkpoint and TorchScript export reproduced all 804 reported predictions. These results apply only to the supplied archived dataset and evaluated hardware. External generalization, score calibration and geographic independence remain unverified. One incorrect prediction escaped abstention.
+Open the Vite URL printed in the terminal (typically `http://localhost:5173`). With `VITE_MARITIME_API_URL` set, the app connects to the backend API automatically; you can also switch feeds (`Backend API`, `Live AIS`, or `Demo`) in **Settings**.
 
-[Benchmark evidence and limitations](research/historical-optical/README.md) · [Recorded verification](research/historical-optical/verification.json)
+## Key API Endpoints
 
-## Design principles
+- `GET /api/health` — Model load status, database backend, and record counts.
+- `GET /api/status` — `FeedStatus` contract consumed by `ApiMaritimeAdapter`.
+- `GET /api/vessels` — `MaritimeSnapshot` (`vessels`, `reviews`, `tracks`, `latestObservedAt`, `attribution`).
+- `POST /api/predict` — Scores one or more vessel behavioral feature records via `score_vessels()` (set `"persist": true` to save to SQLite).
+- `POST /api/vessels/{vessel_id}/score` — Re-scores a persisted vessel using its stored behavioral profile.
+- `GET /api/predictions` — Lists persisted ML prediction history.
+- `GET /api/model/metrics` — Returns model metadata and `models/metrics.json`.
+- `GET /api/reviews` & `PATCH /api/reviews/{review_id}` — Retrieves and persists analyst review `status` (`new`, `reviewing`, `dismissed`, `escalated`) and `notes`.
 
-- **Traceability:** retain source references and distinguish original snapshots from alternative publications.
-- **Explainability:** show the documented basis for conclusions and unresolved disagreements.
-- **Research integrity:** separate measured results from synthetic examples and unverified claims.
-- **Responsible use:** support civilian historical research, not live surveillance, AIS-status inference or automated determinations of wrongdoing.
+## Running Tests
 
-## Project status
+Backend & ML tests:
 
-STARFORGE is a research and hackathon prototype. Independent expert review, external model validation and complete original-source coverage remain open. Snapshot hashes establish byte integrity, not source authenticity. Raw imagery and original model binaries are not distributed in this repository.
+```bash
+.venv/bin/pytest -v
+```
 
-## License
+Frontend unit, integration, typecheck, and build checks:
 
-Released under the [Apache License 2.0](LICENSE). Third-party datasets and source materials remain subject to their respective terms.
+```bash
+cd frontend
+npm test
+npm run typecheck
+npm run build
+```

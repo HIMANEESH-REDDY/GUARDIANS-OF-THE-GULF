@@ -1,0 +1,15 @@
+{
+  "kind": "saved_cloud_draft",
+  "provider": "Adaption",
+  "model": "gemma-4-31b-it",
+  "benchmarkSourceCommit": "46d37931ac119d310cd3f7596766fd5c70c056f9",
+  "sampleCount": 804,
+  "metrics": {
+    "accuracy": 0.9987562189054726,
+    "precision": 1,
+    "recall": 0.9953488372093023,
+    "f1": 0.9976689976689976,
+    "fpr": 0
+  },
+  "text": "The experiment achieved an accuracy of 99.8756% and an F1 score of 99.7669% on a fixed historical academic benchmark (n=804). Precision reached 100.0% with a recall of 99.5349% and a false positive rate of 0.0%. A significant limitation is that external validation has not been established. Furthermore, split independence is not certified within this integration. These metrics are restricted to the specified benchmark scope."
+}

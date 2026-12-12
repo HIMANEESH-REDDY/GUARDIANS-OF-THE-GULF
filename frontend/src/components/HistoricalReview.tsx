@@ -1,3 +1,4 @@
+import ResearchNavigation from './ResearchNavigation';
 import audit from '../data/historicalAudit.json';
 import './datasetLab.css';
 const number=(n:number)=>n.toLocaleString('en-US');
@@ -7,7 +8,7 @@ export default function HistoricalReview(){
   const url=URL.createObjectURL(new Blob([JSON.stringify(audit,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='historical-archive-audit.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- return <main className="dataset-lab"><header className="lab-header"><a href="?view=datasets" className="lab-back">Back to Dataset Lab</a><strong className="lab-wordmark">GUARDIANS / ARCHIVE REVIEW</strong><span className="lab-local"><i/> Offline evidence</span></header>
+ return <main className="dataset-lab"><ResearchNavigation view="archive" status="Offline evidence"/>
  <div className="lab-body"><div className="lab-intro"><div><p className="lab-kicker">RESEARCH WORKSPACE / DATA QUALITY</p><h1>Historical dataset review<span>.</span></h1><p>Read-only integrity and documentation review for the supplied archive.</p></div><button className="lab-tag" onClick={download}>Export audit JSON</button></div>
  <section className="lab-card"><div className="lab-section-top"><div><p className="lab-overline">SOURCE ARCHIVE</p><h2>{audit.archive}</h2></div><span className="lab-state">Static audit snapshot</span></div><p>Audited {new Date(audit.auditedAt).toISOString().replace('T',' ').slice(0,19)} UTC</p>
  <div className="lab-metrics">{[['Array files',number(audit.arrays)],['Archive size',(audit.bytes/1e9).toFixed(2)+' GB'],['Readable headers',number(audit.readableHeaders)+'/'+number(audit.arrays)],['Exact duplicates',number(audit.duplicateFiles)]].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong><small>Measured from supplied files</small></div>)}</div></section>

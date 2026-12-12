@@ -1,4 +1,9 @@
+import ResearchNavigation from './ResearchNavigation';
 import benchmark from '../data/historicalBenchmark.json';
+import adaptionHistoricalDraft from '../data/adaptionHistoricalDraft.json';
+import AcademicReportControls from './AcademicReportControls';
+import ArchivedThreeModelReport from './ArchivedThreeModelReport';
+import BenchmarkUncertainty from './BenchmarkUncertainty';
 import './historicalBenchmark.css';
 
 const pct = (value: number) => (value * 100).toFixed(2) + '%';
@@ -29,9 +34,10 @@ export default function HistoricalBenchmark() {
   back.delete('view');
   return (
     <main className="historical-benchmark" aria-labelledby="historical-title">
+      <ResearchNavigation view="historical" status="Fixed archived results"/>
       <header className="hb-header">
         <div><p className="hb-kicker">STARFORGE / Research archive</p><h1 id="historical-title">Historical model evaluation</h1></div>
-        <a className="hb-button" href={window.location.pathname + '?' + new URLSearchParams({...Object.fromEntries(back),view:'evidence'}).toString()}>Evidence fusion</a><a className="hb-button" href={window.location.pathname + (back.size ? '?' + back.toString() : '')}>Back to dashboard</a>
+        <a className="hb-button" href={window.location.pathname + (back.size ? '?' + back.toString() : '')}>Back to dashboard</a>
       </header>
       <p className="hb-warning"><strong>HISTORICAL ONLY — NOT LIVE</strong><br />These are fixed, previously reproduced image-classification results. They are not current vessel observations, AIS assessments or confirmed violations.</p>
       <section aria-labelledby="hb-results">
@@ -39,6 +45,22 @@ export default function HistoricalBenchmark() {
         <p>{benchmark.dataset} · {integer(benchmark.correct)} correct / {integer(benchmark.samples)} held-out samples</p>
         <div className="hb-metrics">{metricLabels.map(([label, value]) => <article key={label}><span>{label}</span><strong>{pct(value)}</strong></article>)}</div>
       </section>
+      <ArchivedThreeModelReport />
+      <BenchmarkUncertainty />
+      <section aria-labelledby="hb-visual">
+        <h2 id="hb-visual">Historical observation breakdown</h2>
+        <p>Archived image-chip labels, not counts of unique vessels or current traffic.</p>
+        <div className="hb-observation-bars">
+          {([['No ship', tn + fp], ['Ship', fn + tp]] as const).map(([label, count]) => <div key={label}>
+            <div className="hb-bar-label"><strong>{label}</strong><span>{integer(count)} / {integer(benchmark.samples)} ({pct(count / benchmark.samples)})</span></div>
+            <div className="hb-bar-track" aria-hidden="true"><div style={{width: pct(count / benchmark.samples)}} /></div>
+          </div>)}
+        </div>
+        <p>No geographic positions or observation times are available in this aggregate report. Geographic coverage and observation freshness cannot be inferred.</p>
+        <a className="hb-button" href="?view=ships">Open illustrative 3D vessel studio</a>
+        <p>Generic 3D models illustrate vessel geometry only; they are not matched to the archived images.</p>
+      </section>
+
       <div className="hb-grid">
         <section aria-labelledby="hb-matrix">
           <h2 id="hb-matrix">Confusion matrix</h2>
@@ -74,6 +96,13 @@ export default function HistoricalBenchmark() {
           <button className="hb-button" type="button" onClick={exportBenchmark}>Export aggregate JSON</button>
         </section>
       </div>
+      <section aria-labelledby="hb-adaption">
+        <h2 id="hb-adaption">Adaption | Archived research report</h2>
+        <p><strong>Saved cloud-generated draft; not a new evaluation.</strong> The six numerical values were checked against the archived benchmark. External generalization and split independence are not certified by this draft.</p>
+        <p>{adaptionHistoricalDraft.text}</p>
+        <p>Provider: {adaptionHistoricalDraft.provider} | Model: {adaptionHistoricalDraft.model}. The saved draft requires no API call, local language model, credential, or raw image.</p>
+        <AcademicReportControls />
+      </section>
       <section aria-labelledby="hb-limits"><h2 id="hb-limits">Limitations / pending validation</h2><ul>{benchmark.limitations.map(item => <li key={item}>{item}</li>)}</ul></section>
     </main>
   );

@@ -4,6 +4,18 @@ export type DataMode = 'live' | 'demo' | 'replay' | 'offline';
 
 export type VesselCategory = 'cargo' | 'tanker' | 'fishing' | 'passenger' | 'other' | 'unknown';
 
+export interface MlPredictionSummary {
+  disablingRiskProb: number;
+  decisionThreshold: number;
+  supervisedDisablingFlagged: boolean;
+  unsupervisedAnomalyScore: number;
+  unsupervisedAnomalyFlag: boolean;
+  observationStatus: string;
+  confidence: string;
+  modelScopeNote: string;
+  scoredAt: string;
+}
+
 export interface VesselObservation {
   id: string;
   name?: string;
@@ -28,6 +40,8 @@ export interface VesselObservation {
   beamM?: number;
   draughtM?: number;
   navStatus?: number;
+  /** Optional behavioral ML prediction supplied by OceanSentinel backend. */
+  mlPrediction?: MlPredictionSummary;
 }
 
 export interface ReviewItem {
@@ -83,6 +97,10 @@ export interface MaritimeAdapter {
   subscribe?(onUpdate: (v: VesselObservation) => void): () => void;
   /** Optional per-vessel historical track (live feeds); demo tracks ship inside the snapshot. */
   getTrack?(vesselId: string): Promise<TrackPoint[]>;
+  /** Optional persistent review update (supported when backed by OceanSentinel API). */
+  updateReview?(reviewId: string, patch: Partial<Pick<ReviewItem, 'status' | 'notes'>>): Promise<ReviewItem>;
+  /** Optional on-demand ML re-scoring for a persisted vessel. */
+  scoreVessel?(vesselId: string): Promise<MlPredictionSummary>;
 }
 
 /** A vessel positioned for display (observed, or interpolated during replay — always labeled). */

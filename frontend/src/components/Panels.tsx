@@ -148,6 +148,8 @@ interface DetailProps {
   onToggleWatch: () => void;
   syntheticLabel: boolean;
   marine: { status: 'loading' | 'ok' | 'error'; data?: MarineConditions } | null;
+  onScoreVessel?: () => void;
+  scoring?: boolean;
 }
 
 export function VesselDetail(p: DetailProps) {
@@ -213,6 +215,31 @@ export function VesselDetail(p: DetailProps) {
           <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
         ))}
       </dl>
+      {o.mlPrediction && (
+        <div className="callout">
+          <strong>OceanSentinel ML assessment</strong>
+          <div>
+            Status: <strong>{o.mlPrediction.observationStatus}</strong> · Confidence: {o.mlPrediction.confidence}
+          </div>
+          <div>
+            Supervised AIS-disabling risk: {(o.mlPrediction.disablingRiskProb * 100).toFixed(1)}%
+            {' '}(threshold {(o.mlPrediction.decisionThreshold * 100).toFixed(1)}% ·{' '}
+            {o.mlPrediction.supervisedDisablingFlagged ? 'Flagged' : 'Below threshold'})
+          </div>
+          <div>
+            Unsupervised anomaly score: {o.mlPrediction.unsupervisedAnomalyScore.toFixed(4)}
+            {' '}({o.mlPrediction.unsupervisedAnomalyFlag ? 'IsolationForest outlier' : 'Nominal'})
+          </div>
+          <div className="muted">{o.mlPrediction.modelScopeNote}</div>
+          {p.onScoreVessel && (
+            <div className="detail-actions">
+              <button type="button" onClick={p.onScoreVessel} disabled={p.scoring}>
+                {p.scoring ? 'Scoring…' : 'Re-score with ML model'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <div className="callout">
         <strong>Coverage &amp; quality:</strong> only fields supplied by the source adapter are shown.
         Missing values stay “Not supplied”. A stale marker sits at its <em>last observed</em> position with its

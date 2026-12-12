@@ -1,0 +1,47 @@
+{
+  "dataset": {
+    "path": "2025_iuu_insights_v1_pipe4.csv",
+    "total_rows": 165670,
+    "train_rows": 132536,
+    "test_rows": 33134,
+    "positive_target_count": 3537,
+    "positive_target_rate": 0.0213
+  },
+  "supervised_default_0_5": {
+    "threshold": 0.5,
+    "precision": 0.2558,
+    "recall": 0.8854,
+    "f1_score": 0.397,
+    "false_positive_rate": 0.0562,
+    "roc_auc": 0.9771,
+    "pr_auc": 0.5567,
+    "tp": 626,
+    "fp": 1821,
+    "tn": 30606,
+    "fn": 81
+  },
+  "supervised_f1_tuned": {
+    "threshold": 0.9089,
+    "precision": 0.5064,
+    "recall": 0.6181,
+    "f1_score": 0.5567,
+    "false_positive_rate": 0.0131,
+    "roc_auc": 0.9771,
+    "pr_auc": 0.5567,
+    "tp": 437,
+    "fp": 426,
+    "tn": 32001,
+    "fn": 270
+  },
+  "unsupervised": {
+    "model": "IsolationForest",
+    "flagged_anomaly_count": 4971,
+    "flagged_anomaly_rate": 0.03
+  },
+  "performance": {
+    "train_time_seconds": 5.86,
+    "test_inference_seconds": 0.1296,
+    "latency_ms_per_1k_vessels": 3.913,
+    "total_pipeline_seconds": 24.97
+  }
+}

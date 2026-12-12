@@ -39,6 +39,20 @@ export default function HistoricalBenchmark() {
         <p>{benchmark.dataset} · {integer(benchmark.correct)} correct / {integer(benchmark.samples)} held-out samples</p>
         <div className="hb-metrics">{metricLabels.map(([label, value]) => <article key={label}><span>{label}</span><strong>{pct(value)}</strong></article>)}</div>
       </section>
+      <section aria-labelledby="hb-visual">
+        <h2 id="hb-visual">Historical observation breakdown</h2>
+        <p>Archived image-chip labels, not counts of unique vessels or current traffic.</p>
+        <div className="hb-observation-bars">
+          {([['No ship', tn + fp], ['Ship', fn + tp]] as const).map(([label, count]) => <div key={label}>
+            <div className="hb-bar-label"><strong>{label}</strong><span>{integer(count)} / {integer(benchmark.samples)} ({pct(count / benchmark.samples)})</span></div>
+            <div className="hb-bar-track" aria-hidden="true"><div style={{width: pct(count / benchmark.samples)}} /></div>
+          </div>)}
+        </div>
+        <p>No geographic positions or observation times are available in this aggregate report. Geographic coverage and observation freshness cannot be inferred.</p>
+        <a className="hb-button" href="?view=ships">Open illustrative 3D vessel studio</a>
+        <p>Generic 3D models illustrate vessel geometry only; they are not matched to the archived images.</p>
+      </section>
+
       <div className="hb-grid">
         <section aria-labelledby="hb-matrix">
           <h2 id="hb-matrix">Confusion matrix</h2>

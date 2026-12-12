@@ -1,0 +1,30 @@
+{
+  "capturedAt": "2026-12-12T09:59:16.484832+00:00",
+  "scope": "Alternate source byte integrity, not original DOJ snapshot or publisher signature",
+  "sources": [
+    {
+      "id": "epa-2011-enforcement",
+      "url": "https://www.epa.gov/sites/default/files/documents/oceft-overview-2011.pdf",
+      "finalUrl": "https://www.epa.gov/sites/default/files/documents/oceft-overview-2011.pdf",
+      "status": "captured",
+      "contentType": "application/pdf",
+      "bytes": 2559897,
+      "sha256": "c1d4220b2c37f9e3c9935eaeac3bc426ed4bbaf76358c8a930e3af8a5d1d836d",
+      "file": "epa-2011-enforcement-c1d4220b2c37f9e3c9935eaeac3bc426ed4bbaf76358c8a930e3af8a5d1d836d.pdf",
+      "relatedSourceId": "doj-2010",
+      "relation": "Separate official publication discussing the same historical outcome; not a copy of the original DOJ page."
+    },
+    {
+      "id": "noaa-2011-settlement",
+      "url": "https://response.restoration.noaa.gov/about/media/36-million-natural-resource-damages-settlement-cosco-busan.html",
+      "finalUrl": "https://response.restoration.noaa.gov/about/media/36-million-natural-resource-damages-settlement-cosco-busan.html",
+      "status": "captured",
+      "contentType": "text/html",
+      "bytes": 40079,
+      "sha256": "6d1eb077787115b7601fbae7258ef6ac86ebeccd359d9afd7b4f50f3abb6b46c",
+      "file": "noaa-2011-settlement-6d1eb077787115b7601fbae7258ef6ac86ebeccd359d9afd7b4f50f3abb6b46c.html",
+      "relatedSourceId": "doj-2011",
+      "relation": "Separate official publication discussing the same historical outcome; not a copy of the original DOJ page."
+    }
+  ]
+}

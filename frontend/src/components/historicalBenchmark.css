@@ -25,3 +25,10 @@
 .historical-benchmark a:focus-visible,.historical-benchmark button:focus-visible{outline:2px solid #a6dcff;outline-offset:3px}
 .historical-benchmark li{margin:7px 0;overflow-wrap:anywhere}
 @media(max-width:720px){.historical-benchmark .hb-grid{grid-template-columns:1fr}}
+
+.evidence-fusion {overflow-wrap:anywhere}
+.evidence-fusion .ef-actions {display:flex;gap:10px;flex-wrap:wrap}
+.evidence-fusion input[type=file]{display:block;margin:10px 0;max-width:100%;color:inherit}
+.evidence-fusion .hb-grid article{border-top:1px solid #304256;padding-top:12px;margin-top:12px}
+.evidence-fusion .hb-grid h3{font-size:15px;margin:0}
+.evidence-fusion .hb-button{margin:3px 4px 3px 0}

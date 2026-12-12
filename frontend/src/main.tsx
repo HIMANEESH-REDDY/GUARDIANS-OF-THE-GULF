@@ -6,6 +6,7 @@ import './styles.css';
 import './dashboard.css';
 
 const researchPages = {
+  overview: lazy(() => import('./components/ResearchOverview')),
   intake: lazy(() => import('./components/FolderIntake')),
   archive: lazy(() => import('./components/HistoricalReview')),
   torch: lazy(() => import('./components/TorchLab')),
@@ -26,7 +27,7 @@ function ResearchWorkspace({initial}: {initial: ResearchView}) {
   const [active, setActive] = useState(initial);
   const [visited, setVisited] = useState<ResearchView[]>([initial]);
   function activate(view: ResearchView) {
-    setVisited(previous => [...previous.filter(v => v !== view && v !== "archive" && v !== "historical"), view]);
+    setVisited(previous => [...previous.filter(v => v !== view && v !== "archive" && v !== "historical" && v !== "overview"), view]);
     setActive(view);
   }
   useEffect(() => {

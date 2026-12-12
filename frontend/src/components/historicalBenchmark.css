@@ -32,3 +32,5 @@
 .evidence-fusion .hb-grid article{border-top:1px solid #304256;padding-top:12px;margin-top:12px}
 .evidence-fusion .hb-grid h3{font-size:15px;margin:0}
 .evidence-fusion .hb-button{margin:3px 4px 3px 0}
+
+.ef-filter-controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:12px;align-items:end}.ef-filter-controls label{display:grid;gap:6px;min-width:0}.ef-filter-controls input,.ef-filter-controls select{max-width:100%;background:#101b2a;border:1px solid #50728e}.ef-record-links{display:flex;flex-wrap:wrap;gap:3px;margin-top:8px}.evidence-fusion .ef-record-links .hb-button{font-size:12px;padding:5px 9px}.ef-source-record:focus{outline:2px solid #a6dcff;outline-offset:5px}.ef-record-id{font-size:12px;color:#c0d2e3}@media(max-width:720px){.ef-filter-controls{grid-template-columns:1fr}}

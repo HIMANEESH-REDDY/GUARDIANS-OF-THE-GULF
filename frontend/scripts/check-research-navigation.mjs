@@ -16,7 +16,7 @@ const visible='[data-research-panel]:not([hidden])';
 async function check(view){
   await wait(async()=>{try{return await evaluate("document.querySelector('"+visible+" .research-nav a[aria-current=page]')?.getAttribute('href') === '?view="+view+"'")}catch{return false}});
   const state=await evaluate("(()=>{const panel=document.querySelector('"+visible+"');const nav=panel.querySelector('.research-nav');return {active:nav.querySelectorAll('a[aria-current=page]').length,links:nav.querySelectorAll('a').length,main:!!panel.querySelector('main h1'),visible:document.querySelectorAll('"+visible+"').length,inactive:[...document.querySelectorAll('[data-research-panel][hidden]')].every(p=>p.inert&&getComputedStyle(p).display==='none'),width:document.documentElement.clientWidth,scroll:nav.scrollWidth,navWidth:nav.clientWidth}})()");
-  assert.equal(state.active,1);assert.equal(state.links,5);assert.equal(state.main,true);assert.equal(state.visible,1);assert(state.inactive);assert(state.scroll<=state.navWidth+1,'Navigation overflow');
+  assert.equal(state.active,1);assert.equal(state.links,8);assert.equal(state.main,true);assert.equal(state.visible,1);assert(state.inactive);assert(state.scroll<=state.navWidth+1,'Navigation overflow');
   console.log('PASS',view,state.width+'px');
 }
 async function go(view){await evaluate("document.querySelector('"+visible+" .research-nav a[href=\"?view="+view+"\"]').click()");await check(view);}

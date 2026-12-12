@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { consolidate, demoArchive, parseArchive, type ArchiveCase } from '../data/evidenceFusion';
 import './historicalBenchmark.css';
 import CaseExplanation from './CaseExplanation';
+import ResearchNavigation from './ResearchNavigation';
 import {filterEvidence,type EvidenceFilter} from '../data/evidenceSearch';
 import sourceManifest from '../data/historicalSourceManifest.json';
 import alternateManifest from '../data/historicalAlternateManifest.json';
@@ -30,7 +31,8 @@ export default function EvidenceFusion() {
     const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='starforge-archive-review.json'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <main className="historical-benchmark evidence-fusion" aria-labelledby="ef-title">
-    <header className="hb-header"><div><p className="hb-kicker">STARFORGE / Research archive</p><h1 id="ef-title">Evidence fusion</h1></div><nav className="ef-actions"><a className="hb-button" href={navigate('presentation')}>Judge demo</a><a className="hb-button" href={navigate('historical')}>Historical benchmark</a><a className="hb-button" href={navigate()}>Back to dashboard</a></nav></header>
+    <ResearchNavigation view="evidence" status="Historical documents"/>
+    <header className="hb-header"><div><p className="hb-kicker">STARFORGE / Research archive</p><h1 id="ef-title">Evidence fusion</h1></div><nav className="ef-actions"><a className="hb-button" href={navigate()}>Back to dashboard</a></nav></header>
     <p className="hb-warning"><strong>Historical document review only</strong><br/>Source claims and declared origins are not independently authenticated. This workspace does not assess current vessels or determine illegality.</p>
     <section><h2>{archive.title}</h2><p>{curated?'CURATED HISTORICAL ARCHIVE - official pages manually reviewed 2026-12-12':archive.synthetic?'SYNTHETIC EXAMPLE - not real evidence':'USER-SUPPLIED ARCHIVE - unverified'}</p><p>{archive.records.length} source records / {groups.length} claim groups</p>
     <button type="button" className="hb-button" onClick={()=>selectArchive(curatedArchive)}>Load documented historical case</button> <button type="button" className="hb-button" onClick={()=>selectArchive(margaraArchive)}>Load coral restoration case</button><p>{curated?sources.filter(s=>s.status==='captured').length+' / '+sources.length+' source snapshots captured and hash-checked on the development machine.':null}</p><p>{alternatives.length?alternatives.length+' separately captured alternate official publications; original missing snapshots remain missing.':null}</p><p>Source review is not cryptographic authentication or independent legal review. A missing legal outcome is not proof of innocence or wrongdoing.</p><label>Import historical archive JSON <input type="file" accept=".json,application/json" onChange={async e=>{const file=e.currentTarget.files?.[0]; e.currentTarget.value=''; if(!file)return; const sequence=++importSequence.current; try {if(file.size>2_000_000)throw Error('Maximum file size is 2 MB.'); const next=parseArchive(await file.text());if(sequence===importSequence.current){setArchive(next);setError('');clearFilters();setJump(null);}}catch(err){if(sequence===importSequence.current)setError(err instanceof Error?err.message:'Invalid archive');}}}/></label>

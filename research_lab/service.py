@@ -3,6 +3,7 @@ import base64
 import hashlib
 import io
 import json
+import sqlite3
 import threading
 import uuid
 from pathlib import Path
@@ -13,6 +14,7 @@ from torch import nn
 from PIL import Image, ImageOps
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
+from research_lab.experiment_repository import local_repository
 
 MAX_BODY = 16 * 1024 * 1024
 MAX_IMAGES = 128
@@ -93,6 +95,11 @@ def complete(job, metrics):
         if job["cancel"].is_set():
             job.update(state="cancelled", message="Run cancelled")
         else:
+            try:
+                local_repository().save_completed(job["id"], job["loss"], job["counts"], metrics)
+            except (OSError, sqlite3.Error, ValueError):
+                job.update(state="failed", message="Local experiment storage failed; no completed report was published")
+                return
             job.update(state="completed", metrics=metrics, message="Completed - supplied holdout only", progress=1.)
 
 
@@ -162,7 +169,7 @@ async def start(request:Request):
             raise HTTPException(409,"One local training job at a time")
         jobs.clear()
         job_id=uuid.uuid4().hex
-        job={"state":"validating","progress":0.,"loss":[],"counts":[],"metrics":None,
+        job={"id":job_id,"state":"validating","progress":0.,"loss":[],"counts":[],"metrics":None,
              "message":"Validating data","cancel":threading.Event()}
         jobs[job_id]=job
     threading.Thread(target=train,args=(job,body),daemon=True).start()
@@ -185,6 +192,27 @@ def cancel(job_id:str,request:Request):
             return {"requested":False}
         job["cancel"].set()
     return {"requested":True}
+
+@app.get("/api/research/experiments")
+def list_experiments(request: Request):
+    guard(request)
+    try:
+        return local_repository().list_completed()
+    except (OSError, sqlite3.Error, ValueError):
+        raise HTTPException(503, "Local experiment history unavailable")
+
+@app.delete("/api/research/experiments")
+def clear_experiments(request: Request):
+    guard(request)
+    with lock:
+        if any(j["state"] in {"validating", "training"} for j in jobs.values()):
+            raise HTTPException(409, "Finish or cancel training before clearing history")
+        try:
+            local_repository().clear()
+        except (OSError, sqlite3.Error):
+            raise HTTPException(503, "Local experiment history unavailable")
+    return {"cleared": True}
+
 
 dist=Path(__file__).resolve().parents[1]/"frontend"/"dist"
 if dist.is_dir(): app.mount("/", StaticFiles(directory=dist,html=True),name="frontend")

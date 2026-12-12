@@ -11,6 +11,7 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
+    "@noble/hashes": "1.8.0",
     "maplibre-gl": "5.24.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

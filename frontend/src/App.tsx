@@ -393,7 +393,7 @@ export default function App() {
             aria-label="Search vessels"
           />
         </label>
-        <div className="top-actions">
+        <div className="top-actions"><button type="button" className="ghost" onClick={()=>{window.location.href="?view=datasets";}}>Dataset Lab</button>
           <span className={`feed-pill mode-${loading ? "offline" : mode}`} role="status" aria-label={`Feed state: ${modeLabel}`}>
             <span className="dot" aria-hidden />
             {modeLabel}

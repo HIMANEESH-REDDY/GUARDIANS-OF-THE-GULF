@@ -23,5 +23,5 @@ The bundled presentation and report do not need external network access. Opening
 - Is this an LLM? The explanations are deterministic and tied to supplied records, not generated legal verdicts.
 
 ## Reproducible checks
-From the repository root after building, run python check_judge_presentation_browser.py.
+From the repository root after building, run python scripts/check_judge_presentation_browser.py.
 The script blocks all external requests and verifies the full navigation, evidence display, print control, generated PDF bytes, restart, mobile width, and return navigation. Automated execution time is not human presentation time. Rehearse aloud with the team before judging.

@@ -8,9 +8,9 @@ This is offline historical document consolidation, not a live surveillance or il
 
 From the frontend directory, run `npm.cmd test` and `npm.cmd run build`. From the repository root with Python, Playwright, and Microsoft Edge installed, run:
 
-- `python check_historical_browser.py`
-- `python check_evidence_browser.py`
-- `python check_curated_archive_browser.py`
-- `python check_alternate_sources_browser.py`
+- `python scripts/check_historical_browser.py`
+- `python scripts/check_evidence_browser.py`
+- `python scripts/check_curated_archive_browser.py`
+- `python scripts/check_alternate_sources_browser.py`
 
-The browser suites use a loopback static server and block external requests. Source links are checked as references, not as live network availability. The capture scripts use fixed public historical source URLs; archived bytes are stored in the sibling starforge-historical-source-snapshots folder. `python audit_historical_sources.py --verify` checks the existing original snapshot manifest and reports partial coverage where acquisition failed.
+The browser suites use a loopback static server and block external requests. Source links are checked as references, not as live network availability. The capture scripts use fixed public historical source URLs; archived bytes are stored in the sibling starforge-historical-source-snapshots folder. `python scripts/audit_historical_sources.py --verify` checks the existing original snapshot manifest and reports partial coverage where acquisition failed.

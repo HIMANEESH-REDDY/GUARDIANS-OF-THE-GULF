@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 import hashlib, json, sys
 from datetime import datetime, timezone
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 # Keep original documents outside the checkout; only the manifest is versionable.
 OUT = ROOT.parent / "starforge-historical-source-snapshots"
 OUT.mkdir(exist_ok=True)

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 where node >nul 2>&1 || (echo Node.js 22 required. & exit /b 1)
 where python >nul 2>&1 || (echo Python 3.11 required. & exit /b 1)
 if not exist frontend\node_modules\vite\package.json (

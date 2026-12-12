@@ -3,7 +3,7 @@
 The React build and FastAPI training service share one loopback origin:
 http://127.0.0.1:4176/?view=datasets
 
-On Windows, use Node.js 22 and Python 3.11. Create an isolated Python environment, activate it, install the dependencies listed in research_lab/requirements.txt, then run START-RESEARCH-LAB.bat from the repository root. The launcher checks dependencies, builds the frontend and starts the local service. The versions listed are those observed on the development machine; fresh-environment package installation has not been independently verified.
+On Windows, use Node.js 22 and Python 3.11. Create an isolated Python environment, activate it, install the dependencies listed in research_lab/requirements.txt, then run scripts/START-RESEARCH-LAB.bat from the repository root. The launcher checks dependencies, builds the frontend and starts the local service. The versions listed are those observed on the development machine; fresh-environment package installation has not been independently verified.
 
 ## Workflow
 

@@ -5,7 +5,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 import json
 
-root = Path(__file__).resolve().parent
+root = Path(__file__).resolve().parents[1]
 server = ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(root/"frontend"/"dist")))
 Thread(target=server.serve_forever,daemon=True).start()
 url=f"http://127.0.0.1:{server.server_port}/"

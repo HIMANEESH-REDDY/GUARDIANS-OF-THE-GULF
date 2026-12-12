@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { isValidObservation, mergeObservations } from './adapter';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiMaritimeAdapter, isValidObservation, mergeObservations } from './adapter';
 import { applyOpenWatersEvent, deriveStaleReviews, ituTypeToCategory, parseOpenWatersGeoJSON, WORLD_BOXES } from './live';
 import { buildDemoSnapshot } from './demo';
 import type { VesselObservation } from '../types';
@@ -125,5 +125,126 @@ describe('Open Waters live adapter', () => {
     expect(reviews).toHaveLength(1);
     expect(reviews[0].vesselId).toBe('ow-1');
     expect(reviews[0].summary).toContain('not evidence of wrongdoing');
+  });
+});
+
+describe('ApiMaritimeAdapter backend communication', () => {
+  it('fetches /api/vessels, /api/status, persists review updates, and scores a vessel', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/status')) {
+        return new Response(
+          JSON.stringify({
+            mode: 'demo',
+            source: 'OceanSentinel Backend',
+            latestObservedAt: '2026-12-12T10:00:00Z',
+            message: 'Backend active',
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/api/vessels')) {
+        return new Response(
+          JSON.stringify({
+            vessels: [
+              {
+                ...base,
+                id: 'os-vessel-4',
+                synthetic: true,
+                mlPrediction: {
+                  disablingRiskProb: 0.962,
+                  decisionThreshold: 0.9089,
+                  supervisedDisablingFlagged: true,
+                  unsupervisedAnomalyScore: 0.079,
+                  unsupervisedAnomalyFlag: true,
+                  observationStatus: 'Potential Anomaly',
+                  confidence: 'Low',
+                  modelScopeNote: 'Behavioral AIS model',
+                  scoredAt: '2026-12-12T10:01:00Z',
+                },
+              },
+            ],
+            reviews: [
+              {
+                id: 'rev-os-vessel-4',
+                vesselId: 'os-vessel-4',
+                kind: 'reporting_gap',
+                summary: 'Behavioral ML review',
+                confidence: 0.962,
+                observedAt: '2026-12-12T10:00:00Z',
+                source: 'OceanSentinel Backend',
+                evidenceRefs: ['ml:disabling_risk_prob=0.9620'],
+                status: 'new',
+                synthetic: true,
+                notes: '',
+              },
+            ],
+            tracks: {},
+            latestObservedAt: '2026-12-12T10:00:00Z',
+            attribution: 'OceanSentinel Backend',
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/reviews/') && init?.method === 'PATCH') {
+        return new Response(
+          JSON.stringify({
+            id: 'rev-os-vessel-4',
+            vesselId: 'os-vessel-4',
+            kind: 'reporting_gap',
+            summary: 'Behavioral ML review',
+            confidence: 0.962,
+            observedAt: '2026-12-12T10:00:00Z',
+            source: 'OceanSentinel Backend',
+            evidenceRefs: ['ml:disabling_risk_prob=0.9620'],
+            status: 'reviewing',
+            synthetic: true,
+            notes: 'Verified by analyst',
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/api/vessels/os-vessel-4/score') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            disabling_risk_prob: 0.962,
+            decision_threshold: 0.9089,
+            supervised_disabling_flagged: true,
+            unsupervised_anomaly_score: 0.079,
+            unsupervised_anomaly_flag: true,
+            observation_status: 'Potential Anomaly',
+            confidence: 'Low',
+            model_scope: 'Behavioral AIS model',
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const adapter = new ApiMaritimeAdapter('http://127.0.0.1:8000');
+      const status = await adapter.getStatus();
+      expect(status.mode).toBe('demo');
+
+      const snap = await adapter.getSnapshot();
+      expect(snap.vessels).toHaveLength(1);
+      expect(snap.vessels[0].mlPrediction?.observationStatus).toBe('Potential Anomaly');
+      expect(snap.attribution).toBe('OceanSentinel Backend');
+
+      const updated = await adapter.updateReview('rev-os-vessel-4', {
+        status: 'reviewing',
+        notes: 'Verified by analyst',
+      });
+      expect(updated.status).toBe('reviewing');
+      expect(updated.notes).toBe('Verified by analyst');
+
+      const rescored = await adapter.scoreVessel('os-vessel-4');
+      expect(rescored.disablingRiskProb).toBe(0.962);
+      expect(rescored.supervisedDisablingFlagged).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

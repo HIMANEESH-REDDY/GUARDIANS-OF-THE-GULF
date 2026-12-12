@@ -11,7 +11,7 @@ export function ResearchLoading() {
     {slow&&<p>This view is taking longer than expected. You can select another research tab.</p>}
   </div>;
 }
-class ResearchBoundary extends Component<{children:ReactNode},{failed:boolean}> {
+export class ResearchBoundary extends Component<{children:ReactNode},{failed:boolean}> {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
   render(){
@@ -31,6 +31,6 @@ export default function ResearchShell({view,children,onNavigate}:{view:ResearchV
     <nav className="research-shell-nav" aria-label="Research workspace navigation">
       {researchViews.map(item=><a key={item.id} href={researchHref(item.id)} aria-current={item.id===view?'page':undefined} onClick={event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.defaultPrevented)return;event.preventDefault();onNavigate(item.id);}}>{item.label}</a>)}
     </nav>
-    <div className="research-shell-body"><ResearchBoundary key={view}>{children}</ResearchBoundary></div>
+    <div className="research-shell-body">{children}</div>
   </div>;
 }

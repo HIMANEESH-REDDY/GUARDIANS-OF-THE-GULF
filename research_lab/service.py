@@ -31,13 +31,17 @@ def guard(request: Request):
     if request.method != "GET" and request.headers.get("origin") != ORIGIN:
         raise HTTPException(403, "Same-origin requests only")
 
-def decode_split(rows, seen):
+def decode_split(rows, seen, cancelled=None):
     if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_IMAGES:
         raise ValueError("Use 1–128 images per split")
     labels, images = [], []
     for row in rows:
+        if cancelled is not None and cancelled.is_set():
+            raise InterruptedError()
+        if not isinstance(row, dict):
+            raise ValueError("Each image entry must be an object")
         label = row.get("label")
-        if label not in ALLOWED:
+        if not isinstance(label, str) or label not in ALLOWED:
             raise ValueError("Use supported environmental or classroom labels")
         encoded = row.get("image")
         if not isinstance(encoded, str) or len(encoded) > MAX_IMAGE * 4 // 3 + 8:
@@ -82,11 +86,22 @@ def metrics_for(expected, predicted, labels):
 def update(job, **changes):
     with lock: job.update(changes)
 
+def complete(job, metrics):
+    # Completion and cancellation share the same lock: an accepted cancellation
+    # cannot race with publication of a completed result.
+    with lock:
+        if job["cancel"].is_set():
+            job.update(state="cancelled", message="Run cancelled")
+        else:
+            job.update(state="completed", metrics=metrics, message="Completed - supplied holdout only", progress=1.)
+
+
 def train(job, body):
     try:
         seen=set()
-        x,a=decode_split(body["train"],seen)
-        y,b=decode_split(body["test"],seen)
+        x,a=decode_split(body["train"],seen,job["cancel"])
+        y,b=decode_split(body["test"],seen,job["cancel"])
+        if job["cancel"].is_set(): raise InterruptedError()
         labels=sorted(set(a))
         if len(labels)<2 or set(b)!=set(labels) or any(a.count(c)<2 for c in labels):
             raise ValueError("Each class requires at least 2 training images and 1 holdout image")
@@ -114,8 +129,7 @@ def train(job, body):
         model.eval()
         with torch.inference_mode():
             pred=model(y).argmax(1).tolist()
-        update(job,state="completed",metrics=metrics_for([labels.index(c) for c in b],pred,labels),
-            message="Completed — supplied holdout only",progress=1.)
+        complete(job,metrics_for([labels.index(c) for c in b],pred,labels))
     except InterruptedError:
         update(job,state="cancelled",message="Run cancelled")
     except (ValueError,KeyError,TypeError, OSError, Image.DecompressionBombError) as exc:
@@ -166,7 +180,10 @@ def cancel(job_id:str,request:Request):
     guard(request)
     with lock:
         if job_id not in jobs: raise HTTPException(404,"Job not found")
-        jobs[job_id]["cancel"].set()
+        job=jobs[job_id]
+        if job["state"] not in {"validating", "training"}:
+            return {"requested":False}
+        job["cancel"].set()
     return {"requested":True}
 
 dist=Path(__file__).resolve().parents[1]/"frontend"/"dist"

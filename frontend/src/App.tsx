@@ -59,7 +59,13 @@ type FeedChoice = 'live' | 'demo' | 'backend';
 
 export default function App() {
   const backendUrl = (import.meta.env.VITE_MARITIME_API_URL as string | undefined)?.trim() || '';
-  const [feedChoice, setFeedChoice] = useState<FeedChoice>(() => new URLSearchParams(window.location.search).get('feed') === 'demo' ? 'demo' : 'live');
+  const [feedChoice, setFeedChoice] = useState<FeedChoice>(() => {
+    const param = new URLSearchParams(window.location.search).get('feed');
+    if (param === 'demo') return 'demo';
+    if (param === 'live') return 'live';
+    if (backendUrl) return 'backend';
+    return 'live';
+  });
   const [areaKey, setAreaKey] = useState('sri-lanka');
   const area = LIVE_AREAS.find((a) => a.key === areaKey) ?? LIVE_AREAS[0];
   const areaLabel = areaKey === 'world' ? 'Worldwide · major shipping areas' : area.label;
@@ -332,8 +338,36 @@ export default function App() {
     if (!window.matchMedia('(min-width: 901px)').matches) setRightOpen(true);
   };
 
+  const [scoringVesselId, setScoringVesselId] = useState<string | null>(null);
   const updateReview = (id: string, patch: Partial<ReviewItem>) => {
     setSnapshot((s) => (s ? { ...s, reviews: s.reviews.map((r) => (r.id === id ? { ...r, ...patch } : r)) } : s));
+    if (adapter.updateReview) {
+      void adapter
+        .updateReview(id, { status: patch.status, notes: patch.notes })
+        .then((saved) => {
+          setSnapshot((s) => (s ? { ...s, reviews: s.reviews.map((r) => (r.id === id ? saved : r)) } : s));
+        })
+        .catch(() => {
+          /* preserve optimistic local state if backend request fails */
+        });
+    }
+  };
+  const scoreVesselById = async (id: string) => {
+    if (!adapter.scoreVessel) return;
+    setScoringVesselId(id);
+    try {
+      const mlPrediction = await adapter.scoreVessel(id);
+      setSnapshot((s) =>
+        s
+          ? {
+              ...s,
+              vessels: s.vessels.map((v) => (v.id === id ? { ...v, mlPrediction } : v)),
+            }
+          : s,
+      );
+    } finally {
+      setScoringVesselId((cur) => (cur === id ? null : cur));
+    }
   };
 
   const toggleWatch = (id: string) =>
@@ -580,6 +614,8 @@ export default function App() {
                 syntheticLabel={baseMode === 'demo'}
                 marine={marine}
                 modelStatus={use2D||coastal?null:modelStatus}
+                onScoreVessel={adapter.scoreVessel ? () => selectedId && void scoreVesselById(selectedId) : undefined}
+                scoring={!!selectedId && scoringVesselId === selectedId}
               />
             )}
             {rightTab === 'alerts' && (

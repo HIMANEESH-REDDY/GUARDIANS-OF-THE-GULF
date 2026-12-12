@@ -24,13 +24,13 @@ try{
     await wait(()=>evaluate('!!document.querySelector('+link(view)+')'));
     await evaluate('document.querySelector('+link(view)+').click()');
    }
-   const result=await wait(()=>evaluate('('+function(expected){const active=document.querySelector('.research-shell-nav a[aria-current=page]');const main=document.querySelector('.research-shell-body > main');if(new URLSearchParams(location.search).get('view')!==expected||!active||active.getAttribute('href')!=='?view='+expected||!main)return null;const nav=document.querySelector('.research-shell-nav');const body=document.querySelector('.research-shell-body');return {links:nav.querySelectorAll('a').length,active:nav.querySelectorAll('[aria-current=page]').length,overflow:document.documentElement.scrollWidth>innerWidth+1,navOverflow:nav.scrollWidth>nav.clientWidth+1,bodyHeight:body.clientHeight,mainHeight:main.clientHeight,heading:main.querySelector('h1')?.textContent}}.toString()+')('+JSON.stringify(view)+')'));
+   const result=await wait(()=>evaluate('('+function(expected){const active=document.querySelector('.research-shell-nav a[aria-current=page]');const main=document.querySelector('[data-research-panel]:not([hidden]) > main');if(new URLSearchParams(location.search).get('view')!==expected||!active||active.getAttribute('href')!=='?view='+expected||!main)return null;const nav=document.querySelector('.research-shell-nav');const body=document.querySelector('.research-shell-body');return {links:nav.querySelectorAll('a').length,active:nav.querySelectorAll('[aria-current=page]').length,overflow:document.documentElement.scrollWidth>innerWidth+1,navOverflow:nav.scrollWidth>nav.clientWidth+1,bodyHeight:body.clientHeight,mainHeight:main.clientHeight,heading:main.querySelector('h1')?.textContent}}.toString()+')('+JSON.stringify(view)+')'));
    if(result.links!==7||result.active!==1||result.overflow||result.navOverflow||result.mainHeight>result.bodyHeight+1||!result.heading)throw Error(JSON.stringify({width,view,result}));
    console.log('NAV_PASS',width,view,JSON.stringify(result));
   }
  }
  await send('Page.navigate',{url:origin+'/?view=archive'});
- await wait(()=>evaluate('!!document.querySelector(".research-shell-body main")&&location.search==="?view=archive"'));
+ await wait(()=>evaluate('!!document.querySelector("[data-research-panel]:not([hidden]) > main")&&location.search==="?view=archive"'));
  await evaluate('document.querySelector('+link('intake')+').click()');
  await wait(()=>evaluate('!!document.querySelector("#universal-folder")&&location.search==="?view=intake"'));
  await evaluate('history.back()');

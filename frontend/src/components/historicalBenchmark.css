@@ -34,3 +34,8 @@
 .evidence-fusion .hb-button{margin:3px 4px 3px 0}
 
 .ef-filter-controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:12px;align-items:end}.ef-filter-controls label{display:grid;gap:6px;min-width:0}.ef-filter-controls input,.ef-filter-controls select{max-width:100%;background:#101b2a;border:1px solid #50728e}.ef-record-links{display:flex;flex-wrap:wrap;gap:3px;margin-top:8px}.evidence-fusion .ef-record-links .hb-button{font-size:12px;padding:5px 9px}.ef-source-record:focus{outline:2px solid #a6dcff;outline-offset:5px}.ef-record-id{font-size:12px;color:#c0d2e3}@media(max-width:720px){.ef-filter-controls{grid-template-columns:1fr}}
+
+.historical-benchmark .hb-observation-bars{display:grid;gap:14px;margin:16px 0}
+.historical-benchmark .hb-bar-label{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-variant-numeric:tabular-nums}
+.historical-benchmark .hb-bar-track{height:12px;background:#263c52;border-radius:6px;overflow:hidden;margin-top:6px}
+.historical-benchmark .hb-bar-track>div{height:100%;background:#80bfd7;border-radius:6px}

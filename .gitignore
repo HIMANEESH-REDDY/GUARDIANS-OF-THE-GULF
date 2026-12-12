@@ -1,7 +1,21 @@
-
-# Local Python research artifacts
-__pycache__/
-*.pyc
+# Python
 .venv/
-research_lab/*.pt
-research_lab/*.pth
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite database & runtime data
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs & OS files
+*.log
+.DS_Store

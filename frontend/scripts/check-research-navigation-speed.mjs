@@ -16,13 +16,13 @@ try{
  const origin=process.env.RESEARCH_ORIGIN||'http://127.0.0.1:4176';
  const views=['presentation','evidence','historical','archive','intake','datasets','torch','presentation','evidence','historical'];
  await send('Page.navigate',{url:origin+'/?view='+views[0]});
- await wait(()=>evaluate('!!document.querySelector(".research-shell-body > main")'));
+ await wait(()=>evaluate('!!document.querySelector("[data-research-panel]:not([hidden]) > main")'));
  let previous=await evaluate('performance.timeOrigin');
  const results=[];
  for(const view of views.slice(1)){
   const before=performance.now();
   await evaluate('document.querySelector('+JSON.stringify('.research-shell-nav a[href="?view='+view+'"]')+').click()');
-  const state=await wait(()=>evaluate('('+function(expected){const a=document.querySelector('.research-shell-nav a[aria-current=page]');const main=document.querySelector('.research-shell-body > main');return location.search==='?view='+expected&&a?.getAttribute('href')==='?view='+expected&&main?.querySelector('h1')?{origin:performance.timeOrigin,heading:main.querySelector('h1').textContent}:null}.toString()+')('+JSON.stringify(view)+')'));
+  const state=await wait(()=>evaluate('('+function(expected){const a=document.querySelector('.research-shell-nav a[aria-current=page]');const main=document.querySelector('[data-research-panel]:not([hidden]) > main');return location.search==='?view='+expected&&a?.getAttribute('href')==='?view='+expected&&main?.querySelector('h1')?{origin:performance.timeOrigin,heading:main.querySelector('h1').textContent}:null}.toString()+')('+JSON.stringify(view)+')'));
   results.push({view,ms:Math.round(performance.now()-before),reloaded:state.origin!==previous});previous=state.origin;
  }
  console.log('NAVIGATION_TIMINGS',JSON.stringify(results));

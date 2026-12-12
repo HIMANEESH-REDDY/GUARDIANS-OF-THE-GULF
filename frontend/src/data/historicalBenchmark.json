@@ -1,0 +1,51 @@
+{
+  "scope": "Historical optical 80×80 image classification only",
+  "sourceCommit": "46d37931ac119d310cd3f7596766fd5c70c056f9",
+  "reportPaths": [
+    "research/historical-optical/replay_result.json",
+    "research/historical-optical/verification.json",
+    "research/historical-optical/scene_audit.json"
+  ],
+  "dataset": "Ships in Satellite Imagery (Planet optical chips)",
+  "samples": 804,
+  "correct": 803,
+  "matchedPredictions": 804,
+  "matchedReviewDecisions": 804,
+  "matrix": [
+    [
+      589,
+      0
+    ],
+    [
+      1,
+      214
+    ]
+  ],
+  "metrics": {
+    "accuracy": 0.9987562189054726,
+    "precision": 1,
+    "recall": 0.9953488372093023,
+    "f1": 0.9976689976689976,
+    "fpr": 0
+  },
+  "abstentions": 1,
+  "errors": 1,
+  "errorsNotAbstained": 1,
+  "trainingSamples": 3196,
+  "trainingScenes": 347,
+  "holdoutScenes": 87,
+  "sharedSceneIds": 0,
+  "sharedExactImages": 0,
+  "latencyMs": [
+    3.8137439998990885,
+    5.597463750200403
+  ],
+  "limitations": [
+    "Historical pre-cropped optical images only; not full-scene detection or SAR validation.",
+    "External dataset and geographic generalization are unverified.",
+    "Separate scene IDs do not rule out overlapping geographic footprints or near-duplicates.",
+    "One incorrect binary prediction was not caught by abstention. Confidence scores are not calibrated.",
+    "No AIS-status, intent, regulatory violation, or live detection accuracy can be inferred.",
+    "Model binaries and raw per-image records are not distributed in this public repository."
+  ]
+}

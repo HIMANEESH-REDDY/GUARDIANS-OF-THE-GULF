@@ -30,7 +30,7 @@ try:
             page.wait_for_load_state("networkidle")
             scripts=[dist/s.lstrip("/") for s in requested if s.startswith("/assets/") and s.endswith(".js")]
             assert scripts and all(s.is_file() for s in scripts)
-            assert not any(s.name.startswith(("App-","RoomEnvironment-","CoastalMap-")) for s in scripts),scripts
+            assert not any(s.name.startswith(("App-","RoomEnvironment-","CoastalMap-","three-core-","three-webgl-")) for s in scripts),scripts
             total=sum(s.stat().st_size for s in scripts)
             assert total<350_000,total
             assert not errors,errors

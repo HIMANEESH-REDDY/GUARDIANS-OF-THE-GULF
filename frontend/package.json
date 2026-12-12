@@ -1,0 +1,28 @@
+{
+  "name": "starforge-maritime",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run src && node --experimental-transform-types --experimental-loader ./tests/ais-loader.mjs --test tests/map-features.test.mjs tests/photo-observations.test.mjs tests/photo-ship-models.test.mjs tests/live-ais.test.mjs",
+    "typecheck": "tsc -b --noEmit"
+  },
+  "dependencies": {
+    "maplibre-gl": "5.24.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.180.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.2.0"
+  }
+}

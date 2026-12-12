@@ -1,0 +1,11 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {photoObservations,reconcilePhotoObservations} from '../src/components/photoObservations.ts';
+const now=Date.parse('2026-01-01T12:00:00Z');
+const v={obs:{id:'one',name:'Demo vessel',source:'fixture',observedAt:'2026-01-01T11:58:00Z',synthetic:false},longitude:75,latitude:8,interpolated:false};
+test('reported coordinate and source preserved',()=>{const [r]=photoObservations([v],'one','live',now);assert.equal(r.longitude,75);assert.equal(r.latitude,8);assert.equal(r.source,'fixture');assert.equal(r.state,'RECENT');assert.equal(r.selected,true);});
+test('synthetic replay never labeled recent',()=>{const [r]=photoObservations([{...v,obs:{...v.obs,synthetic:true},interpolated:true}],null,'replay',now);assert.equal(r.state,'DEMO · REPLAY · INTERPOLATED');});
+test('offline and stale observations labeled',()=>assert.equal(photoObservations([v],null,'offline',now+86400000)[0].state,'OFFLINE · STALE'));
+test('future timestamp unknown',()=>assert.equal(photoObservations([v],null,'live',now-3600000)[0].state,'UNKNOWN'));
+test('invalid coordinates excluded',()=>assert.equal(photoObservations([{...v,latitude:91},{...v,longitude:Infinity}],null,'live',now).length,0));
+test('duplicate id retains newest report',()=>assert.equal(photoObservations([v,{...v,longitude:9,obs:{...v.obs,observedAt:'2025-12-30T00:00:00Z'}}],null,'live',now)[0].longitude,75));
+test('incremental overlay adds updates removes and leaves unchanged intact',()=>{const map=new Map(),calls=[];const sync=vs=>reconcilePhotoObservations(map,vs,r=>(calls.push('add'),{id:r.id}),(_h,_r)=>calls.push('update'),_h=>calls.push('remove'));const a=photoObservations([v],null,'live',now);sync(a);sync(a);sync(photoObservations([{...v,longitude:76}],null,'live',now));sync([]);assert.deepEqual(calls,['add','update','remove']);assert.equal(map.size,0);});

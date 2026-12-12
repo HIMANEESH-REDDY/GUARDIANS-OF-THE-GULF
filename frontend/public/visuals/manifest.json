@@ -1,0 +1,144 @@
+{
+  "other": {
+    "bytes": 2230896,
+    "sha": "f2c69a7c133f57089f9217a216d50bb41918f099d7ab19dfa9ccaf430914fc9e",
+    "source": "https://cdn.mint.gg/owned-artifacts/6167ff9a82add8adab8d842da4ac0405b1fd4aad67abbccc7518f3cf1c028e05",
+    "license": "CC0",
+    "meshes": 1,
+    "positions": [
+      [
+        [
+          -0.2137339860200882,
+          -0.3058432936668396,
+          -0.9504652619361877
+        ],
+        [
+          0.21483789384365082,
+          0.29685717821121216,
+          0.9479956030845642
+        ]
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "tanker": {
+    "bytes": 2602252,
+    "sha": "201da735754bf6dfe774e473a66180f140776a4572ac3904a618be06b7311ad9",
+    "source": "https://cdn.mint.gg/owned-artifacts/892fb3ded60fd4b121f76d299eca41fe2e4064cfccd396c2137a6d2f5c4ce222",
+    "license": "CC0",
+    "meshes": 1,
+    "positions": [
+      [
+        [
+          -0.2221614122390747,
+          -0.31588494777679443,
+          -0.9515947103500366
+        ],
+        [
+          0.22241762280464172,
+          0.3056192994117737,
+          0.952333927154541
+        ]
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "cargo": {
+    "bytes": 2161260,
+    "sha": "5543fa583fe7bfe991359d1359554e914e88c65612c6122e3b068f40a41c934b",
+    "source": "https://cdn.mint.gg/owned-artifacts/3572a8f8d944bcf60e0d98565f82ffc74d74f00a09a6038cdefb0f9bd18b4b5f",
+    "license": "CC0",
+    "meshes": 1,
+    "positions": [
+      [
+        [
+          -0.2494068294763565,
+          -0.3508199155330658,
+          -0.949573278427124
+        ],
+        [
+          0.24551300704479218,
+          0.3347998559474945,
+          0.949984073638916
+        ]
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "fishing": {
+    "bytes": 2590308,
+    "sha": "c45aa1c82eae4ea6e94c01c364406da899cab530f621a467aa6be50d0670cb9b",
+    "source": "https://cdn.mint.gg/owned-artifacts/3528955f1e38cd69b8a07bb0469c6302eb0140d29baef27674f09bc81ccf3e5f",
+    "license": "CC0",
+    "meshes": 1,
+    "positions": [
+      [
+        [
+          -0.39502614736557007,
+          -0.679129958152771,
+          -0.9494401812553406
+        ],
+        [
+          0.39474642276763916,
+          0.6821421384811401,
+          0.9596338868141174
+        ]
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "passenger": {
+    "bytes": 2523788,
+    "sha": "6954d23b66e2b8410f2bb54075be7aa31cb47640652d1393e2c231a414e22459",
+    "source": "https://cdn.mint.gg/owned-artifacts/a9bf3fb1df66f10d740ee289e982c02d20bb2ee501ca9da5a34f467c49a9482c",
+    "license": "CC0",
+    "meshes": 1,
+    "positions": [
+      [
+        [
+          -0.4384813904762268,
+          -0.763835072517395,
+          -0.9533651471138
+        ],
+        [
+          0.43704718351364136,
+          0.7843830585479736,
+          0.9401871562004089
+        ]
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  },
+  "earth": {
+    "bytes": 6121672,
+    "sha": "c55ba82eac6530bf5c907aae1a04afe7db412632d68bea31d3a4ad9fbe6283d3",
+    "source": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Whole_world_-_land_and_oceans.jpg",
+    "credit": "NASA Earth Observatory / NASA Goddard Space Flight Center"
+  },
+  "elevation": {
+    "source": "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/topography/gebco_08_rev_elev_5400x2700.jpg",
+    "credit": "Jesse Allen / NASA Earth Observatory; GEBCO / British Oceanographic Data Centre",
+    "sha256": "97828a87bcb6549a527232455e478c5f9e4556f761b37d620a46446da17593ab",
+    "bytes": 1244508,
+    "rangeMeters": [
+      0,
+      6400
+    ],
+    "derivedTexture": "earth-elevation-4096.png"
+  }
+}

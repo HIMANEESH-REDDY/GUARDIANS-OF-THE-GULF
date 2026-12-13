@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // Permit the deployed Railway preview host without allowing arbitrary hosts.
+  preview: {
+    allowedHosts: ['starforge-web-production.up.railway.app'],
+  },
   // Keep Three's upstream core and WebGL module boundaries intact.
   // MapLibre ships a prebundled distribution; do not hide its size warning.
   build: {

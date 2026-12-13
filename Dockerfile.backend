@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+#
+# STARFORGE backend: FastAPI (src.main:app) on Python 3.13.
+# Build from the repository root:
+#   docker build -f Dockerfile.backend -t starforge-backend:0.4.0 .
+
+FROM python:3.13-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
+
+# libgomp1 is required by the XGBoost/scikit-learn wheels; libglib2.0-0 is
+# required by opencv-python-headless. No GUI/GL libraries are needed.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libgomp1 \
+        libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd --gid 10001 starforge \
+    && useradd --uid 10001 --gid starforge --create-home --shell /usr/sbin/nologin starforge
+
+WORKDIR /app
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --chown=starforge:starforge src/ ./src/
+COPY --chown=starforge:starforge pyproject.toml ./
+
+# Runtime state lives on a named volume; models are bind-mounted read-only.
+RUN mkdir -p /app/data /app/models \
+    && chown -R starforge:starforge /app
+
+USER starforge
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

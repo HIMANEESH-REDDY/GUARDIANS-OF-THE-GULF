@@ -293,8 +293,12 @@ export class OpenWatersAdapter implements MaritimeAdapter {
     const { vessels: parsed, attribution } = await this.fetchBox(bbox, signal);
     const vessels = parsed.sort((a,b) => Date.parse(b.observedAt)-Date.parse(a.observedAt)).slice(0, this.world ? WORLD_PER_BOX_CAP : 250);
     this.cache = new Map(vessels.map(v => [v.id,v]));
-    return { vessels, reviews: deriveStaleReviews(vessels, Date.now()), tracks: {}, latestObservedAt: vessels[0]?.observedAt,
-      attribution: `Data: ${attribution ?? 'Open Waters AIS (https://openwaters.io/ais/)'}` };
+    const fetchedAt = new Date().toISOString();
+    const latestObservedAt = vessels[0]?.observedAt;
+    const coverage = `coverage ${bbox[0]}..${bbox[2]}°N, ${bbox[1]}..${bbox[3]}°E`;
+    return { vessels, reviews: deriveStaleReviews(vessels, Date.now()), tracks: {}, latestObservedAt,
+      attribution: `Data: ${attribution ?? 'Open Waters AIS (https://openwaters.io/ais/)'} · ${coverage} · max age 48h · fetched ${fetchedAt} · ${vessels.length} vessels` ,
+      feed: { source: 'Open Waters AIS', bbox: [...bbox] as [number, number, number, number], maxAgeHours: 48, fetchedAt, vesselCount: vessels.length, latestObservedAt } };
   }
 
   async getStatus(): Promise<FeedStatus> {

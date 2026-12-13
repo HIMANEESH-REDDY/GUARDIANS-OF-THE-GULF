@@ -1,147 +1,143 @@
-"""FastAPI REST API routes for OceanSentinel AI."""
+"""Core maritime API routes with legacy ML endpoints retained as explicit deprecation responses."""
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
+from src.backend.auth import auth_status_payload, require_roles
 from src.backend.config import Settings
-from src.backend.ml_service import (
-    InferenceError,
-    ModelNotLoadedError,
-    OceanSentinelMLService,
-)
 from src.backend.repository import MaritimeRepository
 from src.backend.schemas import (
     FeedStatusSchema,
     MaritimeSnapshotSchema,
-    PredictRequest,
-    PredictResponse,
     ReviewItemSchema,
     ReviewStatus,
     ReviewUpdateRequest,
-    ScoredVesselResult,
-    VesselCategory,
-    VesselFeatureInput,
-    VesselObservationSchema,
 )
-from src.backend.seed import build_review_for_prediction
 
-router = APIRouter(prefix="/api", tags=["OceanSentinel API"])
+router = APIRouter(prefix="/api", tags=["STARFORGE Maritime API"])
+
+logger = logging.getLogger(__name__)
 
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _infer_category(vessel_class: str, explicit: VesselCategory | None) -> VesselCategory:
-    if explicit is not None:
-        return explicit
-    vc = vessel_class.lower()
-    if any(k in vc for k in ("trawl", "longline", "gillnet", "purse", "fishing", "driftnet")):
-        return "fishing"
-    if "tanker" in vc:
-        return "tanker"
-    if "cargo" in vc or "container" in vc:
-        return "cargo"
-    if "passenger" in vc or "ferry" in vc:
-        return "passenger"
-    if vc in {"unknown", ""}:
-        return "unknown"
-    return "other"
-
-
-def _get_services(
-    request: Request,
-) -> tuple[Settings, MaritimeRepository, OceanSentinelMLService]:
+def _get_services(request: Request) -> tuple[Settings, MaritimeRepository]:
     settings: Settings = request.app.state.settings
     repo: MaritimeRepository = request.app.state.repository
-    ml_service: OceanSentinelMLService = request.app.state.ml_service
-    return settings, repo, ml_service
+    return settings, repo
 
 
 @router.get("/health")
 def get_health(request: Request) -> dict[str, Any]:
-    """Backend health check reporting model readiness and storage backend."""
-    settings, repo, ml_service = _get_services(request)
+    """Report application, deterministic detector, data-store, and optional LLM readiness."""
+    settings, repo = _get_services(request)
     sar_service = getattr(request.app.state, "sar_service", None)
+    sar_quality_service = getattr(request.app.state, "sar_quality_service", None)
+    intelligence_engine = getattr(request.app.state, "intelligence", None)
     mpa_service = getattr(request.app.state, "mpa_service", None)
-    import sqlite3
 
     sar_count = 0
-    ais_ds_count = 0
-    corr_count = 0
+    ais_dataset_count = 0
+    correlation_count = 0
     try:
+        import sqlite3
+
         with sqlite3.connect(settings.sqlite_path, timeout=10.0) as conn:
-            for tbl, target in (
+            for table, target in (
                 ("sar_analyses", "sar"),
                 ("ais_datasets", "ais"),
-                ("sar_correlations", "corr"),
+                ("sar_correlations", "correlation"),
             ):
-                row = conn.execute(
+                exists = conn.execute(
                     "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
-                    (tbl,),
+                    (table,),
                 ).fetchone()
-                if row:
-                    cnt = int(conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0])
-                    if target == "sar":
-                        sar_count = cnt
-                    elif target == "ais":
-                        ais_ds_count = cnt
-                    else:
-                        corr_count = cnt
+                if not exists:
+                    continue
+                count = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+                if target == "sar":
+                    sar_count = count
+                elif target == "ais":
+                    ais_dataset_count = count
+                else:
+                    correlation_count = count
     except Exception:
+        # Health still reports service readiness; database-specific endpoints expose storage errors.
         pass
 
+    mpa_metadata = mpa_service.get_boundaries_payload()["metadata"] if mpa_service else {}
+    job_stats = {}
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is not None:
+        try:
+            job_stats = jobs.stats()
+        except Exception:
+            job_stats = {}
     return {
-        "status": "ok" if ml_service.is_loaded else "degraded",
-        "model_loaded": ml_service.is_loaded,
-        "sar_model_loaded": bool(sar_service and sar_service.is_loaded),
+        "status": "ok",
+        "version": request.app.version,
+        "auth_required": settings.auth_required,
+        "configured_api_keys": len(settings.api_keys),
+        "jobs": job_stats,
+        "webhooks_configured": bool(
+            getattr(getattr(request.app.state, "webhooks", None), "configured", False)
+        ),
+        "model_loaded": False,
+        "sar_model_loaded": False,
+        "sar_detector_ready": bool(sar_service and sar_service.is_ready),
+        "sar_quality_engine_ready": bool(sar_quality_service),
+        "ais_engine_ready": True,
+        "llm_configured": bool(
+            getattr(getattr(intelligence_engine, "config", None), "configured", False)
+        ),
         "mpa_loaded": bool(mpa_service and mpa_service.available),
-        "mpa_features_count": int(
-            mpa_service.get_boundaries_payload()["metadata"].get("feature_count", 0)
-        )
-        if mpa_service
-        else 0,
+        "mpa_features_count": int(mpa_metadata.get("feature_count", 0)),
         "database_backend": settings.db_backend,
         "vessels_count": repo.count_vessels(),
         "predictions_count": repo.count_predictions(),
         "sar_analyses_count": sar_count,
-        "ais_datasets_count": ais_ds_count,
-        "correlations_count": corr_count,
+        "ais_datasets_count": ais_dataset_count,
+        "correlations_count": correlation_count,
         "timestamp": _utc_now_iso(),
     }
 
 
+@router.get("/auth/status")
+def get_auth_status(request: Request) -> dict[str, Any]:
+    """Report whether API-key authentication is enforced and who is calling."""
+    settings, _ = _get_services(request)
+    return auth_status_payload(
+        required=settings.auth_required,
+        api_keys=settings.api_keys,
+        principal=request.state.principal,
+    )
+
+
 @router.get("/status", response_model=FeedStatusSchema)
 def get_status(request: Request) -> FeedStatusSchema:
-    """Feed status endpoint preserving the frontend ApiMaritimeAdapter contract."""
-    settings, repo, ml_service = _get_services(request)
+    """Feed status is independent of optional AI providers and trained model files."""
+    settings, repo = _get_services(request)
     snapshot = repo.get_snapshot()
     has_vessels = len(snapshot.vessels) > 0
     all_synthetic = has_vessels and all(v.synthetic for v in snapshot.vessels)
-
-    # Keep synthetic/demo data explicitly labeled as 'demo' so the UI displays DEMO badges honestly.
     mode = "demo" if (all_synthetic or not has_vessels) else "live"
-    if not ml_service.is_loaded:
-        mode = "offline"
-
-    msg = (
-        "Backend API active (SQLite + OceanSentinel ML). "
-        "Seeded/scored demo records are explicitly labeled synthetic."
-        if mode == "demo"
-        else "Backend API active (SQLite + OceanSentinel ML)."
-    )
-
     return FeedStatusSchema(
         mode=mode,
         source=settings.feed_source_name,
         latestObservedAt=snapshot.latestObservedAt,
         receivedAt=_utc_now_iso(),
-        message=msg,
-        modelLoaded=ml_service.is_loaded,
+        message=(
+            "STARFORGE API active. SAR candidate detection and AIS rule analysis are deterministic; "
+            "cloud LLM investigation is optional. Synthetic demo records are labelled synthetic=true."
+        ),
+        modelLoaded=False,
         databaseBackend=settings.db_backend,
         scoredVesselsCount=repo.count_predictions(),
     )
@@ -149,140 +145,68 @@ def get_status(request: Request) -> FeedStatusSchema:
 
 @router.get("/vessels", response_model=MaritimeSnapshotSchema)
 def get_vessels(request: Request) -> MaritimeSnapshotSchema:
-    """Return MaritimeSnapshot compatible with frontend ApiMaritimeAdapter.getSnapshot()."""
-    _, repo, _ = _get_services(request)
+    """Return the persisted vessel snapshot with explicit source and synthetic-data attribution."""
+    _, repo = _get_services(request)
     return repo.get_snapshot(
         attribution=(
-            "OceanSentinel AI Backend · Behavioral AIS/registry ML scoring "
-            "(not raw SAR imagery detection); synthetic demo profiles labeled synthetic=true"
+            "STARFORGE deterministic AIS/SAR evidence pipeline. Legacy ML predictions, if present, "
+            "are historical records only and are not used by current assessments. Synthetic demo "
+            "profiles are explicitly labelled synthetic=true."
         )
     )
 
 
-@router.post("/predict", response_model=PredictResponse)
-def predict_vessels(payload: PredictRequest, request: Request) -> PredictResponse:
-    """Score one or more vessel behavioral profiles using the trained score_vessels() pipeline."""
-    limiter = getattr(request.app.state, "rate_limiter", None)
-    if limiter is not None:
-        limiter.check(request, "ais_predict")
-    _, repo, ml_service = _get_services(request)
-    try:
-        predictions = ml_service.score(payload.vessels)
-    except ModelNotLoadedError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
-    except InferenceError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(exc),
-        ) from exc
-
-    scored_at = _utc_now_iso()
-    if payload.persist:
-        for inp, pred in zip(payload.vessels, predictions):
-            feat_dict = inp.model_dump()
-            vessel_id = inp.vessel_id
-            if inp.latitude is not None and inp.longitude is not None:
-                vessel_id = vessel_id or (f"api-{inp.mmsi}" if inp.mmsi else f"api-{abs(hash(scored_at)) % 100000}")
-                obs = VesselObservationSchema(
-                    id=vessel_id,
-                    name=inp.name or inp.ais_shipname or vessel_id,
-                    mmsi=str(inp.mmsi) if inp.mmsi is not None else None,
-                    imo=str(inp.ais_imo) if inp.ais_imo is not None else None,
-                    category=_infer_category(inp.vessel_class, inp.category),
-                    flag=inp.best_flag or inp.ais_flag,
-                    latitude=inp.latitude,
-                    longitude=inp.longitude,
-                    speedKnots=inp.speed_knots,
-                    courseDeg=inp.course_deg,
-                    observedAt=inp.observed_at or scored_at,
-                    receivedAt=scored_at,
-                    source=payload.source,
-                    synthetic=payload.synthetic,
-                )
-                repo.upsert_vessel_observation(obs, feature_payload=feat_dict)
-                review = build_review_for_prediction(obs, pred, feat_dict)
-                if review is not None:
-                    repo.upsert_review(review)
-
-            pred.vessel_id = vessel_id
-            repo.save_prediction(
-                vessel_id=vessel_id,
-                mmsi=pred.mmsi,
-                feature_payload=feat_dict,
-                prediction=pred,
-                scored_at=scored_at,
-            )
-
-    return PredictResponse(
-        count=len(predictions),
-        persisted=payload.persist,
-        model_info=ml_service.get_model_info(),
-        predictions=predictions,
+@router.post("/predict")
+def retired_predict_endpoint() -> None:
+    """Keep the old route discoverable while preventing legacy ML inference."""
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail=(
+            "The trained AIS ML scoring endpoint has been retired. Import an AIS CSV and use "
+            "GET /api/ais/datasets/{dataset_id}/intelligence for deterministic, evidence-linked rules."
+        ),
     )
 
 
-@router.post("/vessels/{vessel_id}/score", response_model=ScoredVesselResult)
-def score_persisted_vessel(
-    vessel_id: str,
-    request: Request,
-    override_features: VesselFeatureInput | None = None,
-) -> ScoredVesselResult:
-    """Re-score a persisted vessel using stored behavioral features (or supplied override)."""
-    _, repo, ml_service = _get_services(request)
-
-    if override_features is not None:
-        feat_input = override_features.model_copy(update={"vessel_id": vessel_id})
-    else:
-        stored = repo.get_vessel_features(vessel_id)
-        if stored is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"No behavioral features stored for vessel '{vessel_id}'",
-            )
-        stored["vessel_id"] = vessel_id
-        feat_input = VesselFeatureInput(**stored)
-
-    try:
-        pred = ml_service.score([feat_input])[0]
-    except ModelNotLoadedError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except InferenceError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    scored_at = _utc_now_iso()
-    pred.vessel_id = vessel_id
-    repo.save_prediction(
-        vessel_id=vessel_id,
-        mmsi=pred.mmsi,
-        feature_payload=feat_input.model_dump(),
-        prediction=pred,
-        scored_at=scored_at,
+@router.post("/vessels/{vessel_id}/score")
+def retired_vessel_score_endpoint(vessel_id: str) -> None:
+    """Prevent a legacy client from silently invoking an archived ML model."""
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail=(
+            "Legacy ML re-scoring is retired. Use the AIS dataset intelligence endpoint with "
+            "timestamped observations; a single vessel snapshot is insufficient for track analysis."
+        ),
     )
-    return pred
 
 
 @router.get("/predictions")
-def list_predictions(
+def list_archived_predictions(
     request: Request,
     vessel_id: str | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
 ) -> dict[str, Any]:
-    """Retrieve persisted ML prediction history."""
-    _, repo, _ = _get_services(request)
+    """Expose prior prediction records as archived audit data, never as current assessments."""
+    _, repo = _get_services(request)
     items = repo.list_predictions(limit=limit, vessel_id=vessel_id)
-    return {"count": len(items), "predictions": items}
+    return {
+        "count": len(items),
+        "predictions": items,
+        "status": "archived",
+        "note": "Historical ML outputs are retained for audit only and are not used by current STARFORGE engines.",
+    }
 
 
 @router.get("/model/metrics")
-def get_model_metrics(request: Request) -> dict[str, Any]:
-    """Return preserved evaluation metrics from models/metrics.json and model metadata."""
-    _, _, ml_service = _get_services(request)
+def get_archived_model_metrics() -> dict[str, Any]:
+    """Return an explicit retirement notice instead of presenting old metrics as current performance."""
     return {
-        "model_info": ml_service.get_model_info(),
-        "metrics": ml_service.get_metrics(),
+        "model_info": {
+            "model_loaded": False,
+            "status": "archived",
+            "scope_note": "Legacy trained AIS models are not loaded or used by the current application.",
+        },
+        "metrics": {},
     }
 
 
@@ -293,7 +217,7 @@ def list_reviews(
     vessel_id: str | None = Query(default=None),
 ) -> list[ReviewItemSchema]:
     """Retrieve persisted analyst review items."""
-    _, repo, _ = _get_services(request)
+    _, repo = _get_services(request)
     return repo.list_reviews(status=status_filter, vessel_id=vessel_id)
 
 
@@ -303,12 +227,41 @@ def update_review(
     patch: ReviewUpdateRequest,
     request: Request,
 ) -> ReviewItemSchema:
-    """Persist analyst status and/or notes updates for a review item."""
-    _, repo, _ = _get_services(request)
-    updated = repo.update_review(review_id, status=patch.status, notes=patch.notes)
+    """Persist analyst status and notes updates for a review item."""
+    principal = require_roles(request, "analyst")
+    _, repo = _get_services(request)
+    previous = repo.get_review(review_id)
+    updated = repo.update_review(
+        review_id,
+        status=patch.status,
+        notes=patch.notes,
+        actor=principal.name,
+    )
     if updated is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Review '{review_id}' not found",
         )
+
+    webhooks = getattr(request.app.state, "webhooks", None)
+    if webhooks is not None and patch.status is not None:
+        event_type = "review.escalated" if patch.status == "escalated" else "review.status_changed"
+        try:
+            webhooks.emit(
+                event_type,
+                {
+                    "review_id": updated.id,
+                    "vessel_id": updated.vesselId,
+                    "previous_status": previous.status if previous else None,
+                    "status": updated.status,
+                    "actor": principal.name,
+                    "summary": updated.summary,
+                    "source": updated.source,
+                    "observed_at": updated.observedAt,
+                    "notes": updated.notes,
+                    "evidence_refs": updated.evidenceRefs,
+                },
+            )
+        except Exception:
+            logger.exception("Webhook enqueue failed for review %s", review_id)
     return updated

@@ -144,6 +144,9 @@ interface RawSarAnalysisResponse {
   geographic_bounds?: SarGeoBounds | null;
   message?: string;
   created_at?: string;
+  model_info?: {
+    scene_quality?: import('../types').SarSceneQualityAssessment;
+  };
 }
 
 function normalizeBbox(raw: RawSarDetection['bbox']): SarBoundingBox {
@@ -189,6 +192,9 @@ export async function analyzeSarImageApi(
   if (req.metadata.source) form.append('source', req.metadata.source);
   if (req.metadata.bounds) {
     form.append('bounds', JSON.stringify(req.metadata.bounds));
+  }
+  if (req.metadata.sceneQualityFeatures && Object.keys(req.metadata.sceneQualityFeatures).length > 0) {
+    form.append('quality_features', JSON.stringify(req.metadata.sceneQualityFeatures));
   }
 
   const endpoint = `${config.baseUrl.replace(/\/$/, '')}${config.analyzePath}`;
@@ -284,10 +290,11 @@ function mapRawSarResponse(
     statusMessage:
       raw.message ??
       (status === 'no_detections'
-        ? 'Analysis completed with 0 vessel detections.'
+        ? 'Analysis completed with 0 bright-target candidates.'
         : status === 'missing_metadata'
           ? 'Analysis completed, but geographic coordinates/bounds are missing.'
-          : `Analysis completed (${count} detection${count === 1 ? '' : 's'}).`),
+          : `Analysis completed (${count} bright-target candidate${count === 1 ? '' : 's'}).`),
+    sceneQuality: raw.model_info?.scene_quality,
   };
 }
 
@@ -310,15 +317,23 @@ export async function fetchSarAnalysesApi(
 export interface SarModelMetricsInfo {
   model_info: {
     model_loaded: boolean;
+    detector_ready: boolean;
     architecture: string;
+    method?: string;
     device: string;
-    test_metrics?: {
-      precision?: number;
-      recall?: number;
-      map50?: number;
-      map50_95?: number;
-    };
+    score_semantics: string;
+    validation_status: string;
+    test_metrics?: Record<string, number>;
   };
+  validation_note?: string;
+  scene_quality_engine?: {
+    engine: string;
+    version: string;
+    model_loaded: boolean;
+    method: string;
+    score_semantics: string;
+    validation_status: string;
+  } | null;
 }
 
 export async function fetchSarModelMetrics(baseUrl: string): Promise<SarModelMetricsInfo> {

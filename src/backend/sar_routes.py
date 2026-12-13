@@ -1,9 +1,10 @@
-"""FastAPI routes for real trained YOLOv8 SAR ship detection inference."""
+"""FastAPI routes for deterministic SAR candidate extraction and scene-quality assessment."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -16,13 +17,15 @@ from fastapi.responses import FileResponse
 from src.backend.config import Settings
 from src.backend.correlation_service import ensure_correlation_tables, list_correlation_runs
 from src.backend.security import safe_child_path, validate_sar_upload
-from src.sar_ml.predict_sar import (
-    SarModelNotLoadedError,
-    SarYoloInferenceService,
+from src.backend.sar_detector import (
+    SarCfarInferenceService,
     extract_geotiff_bounds,
 )
+from src.ml.sar_quality import validate_scene_features
 
-sar_router = APIRouter(prefix="/api/sar", tags=["SAR Ship Detection"])
+logger = logging.getLogger(__name__)
+
+sar_router = APIRouter(prefix="/api/sar", tags=["SAR Candidate Detection & Quality"])
 
 ALLOWED_SAR_EXTENSIONS = {".tif", ".tiff", ".png", ".jpg", ".jpeg", ".webp"}
 
@@ -103,20 +106,26 @@ def _parse_bounds(raw: str | None) -> dict[str, float] | None:
     }
 
 
-def _get_sar_state(request: Request) -> tuple[Settings, SarYoloInferenceService]:
+def _get_sar_state(request: Request) -> tuple[Settings, SarCfarInferenceService]:
     settings: Settings = request.app.state.settings
-    sar_service: SarYoloInferenceService = request.app.state.sar_service
+    sar_service: SarCfarInferenceService = request.app.state.sar_service
     return settings, sar_service
 
 
 @sar_router.get("/metrics")
 def get_sar_metrics(request: Request) -> dict[str, Any]:
-    """Return trained SAR YOLOv8 model metadata and SSDD test evaluation results."""
+    """Return deterministic SAR detector metadata; no trained weights or model metrics are loaded."""
     _, sar_service = _get_sar_state(request)
-    metrics = {}
-    if sar_service.metrics_path.exists():
-        metrics = json.loads(sar_service.metrics_path.read_text(encoding="utf-8"))
-    return {"model_info": sar_service.get_info(), "metrics": metrics}
+    quality_service = getattr(request.app.state, "sar_quality_service", None)
+    return {
+        "model_info": sar_service.get_info(),
+        "scene_quality_engine": quality_service.get_status() if quality_service else None,
+        "metrics": {},
+        "validation_note": (
+            "Candidate extraction and scene-quality rules are experimental. Evaluate against "
+            "labelled SAR scenes and reviewed metadata before operational use."
+        ),
+    }
 
 
 @sar_router.get("/analyses")
@@ -234,20 +243,17 @@ async def analyze_sar_image(
     region: str | None = Form(default=None),
     source: str | None = Form(default=None),
     bounds: str | None = Form(default=None),
-    conf: float = Form(default=0.25),
+    sigma_threshold: float = Form(default=3.8),
+    quality_features: str | None = Form(default=None),
 ) -> dict[str, Any]:
-    """Validate uploaded SAR imagery, run trained YOLOv8 inference, and persist results."""
+    """Validate SAR imagery, generate deterministic bright-target candidates, and persist evidence."""
     settings, sar_service = _get_sar_state(request)
     limiter = getattr(request.app.state, "rate_limiter", None)
     if limiter is not None:
         limiter.check(request, "sar_analyze")
-    if not sar_service.is_loaded:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Trained SAR YOLOv8 model weights are not loaded on the server.",
-        )
 
     content = await file.read(settings.max_upload_bytes + 1)
+    await file.close()
     filename, suffix = validate_sar_upload(
         file.filename,
         file.content_type,
@@ -266,10 +272,22 @@ async def analyze_sar_image(
             ) from exc
 
     parsed_bounds = _parse_bounds(bounds)
-    if not (0.05 <= conf <= 0.95):
+    parsed_quality_features: dict[str, Any] | None = None
+    if quality_features and quality_features.strip():
+        try:
+            parsed_quality_features = json.loads(quality_features)
+            if not isinstance(parsed_quality_features, dict):
+                raise ValueError("Scene quality features must be a JSON object.")
+            parsed_quality_features = validate_scene_features(parsed_quality_features)
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid scene quality metadata: {exc}",
+            ) from exc
+    if not (1.5 <= sigma_threshold <= 12.0):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Confidence threshold 'conf' must be between 0.05 and 0.95.",
+            detail="CFAR sigma_threshold must be between 1.5 and 12.0.",
         )
 
     analysis_id = f"sar-{uuid.uuid4().hex[:12]}"
@@ -288,38 +306,74 @@ async def analyze_sar_image(
             stored_path,
             preview_out=preview_path,
             bounds=resolved_bounds,
-            conf_threshold=conf,
+            sigma_threshold=sigma_threshold,
         )
-    except SarModelNotLoadedError as exc:
-        stored_path.unlink(missing_ok=True)
-        preview_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        quality_service = getattr(request.app.state, "sar_quality_service", None)
+        scene_quality = (
+            quality_service.assess_file(
+                stored_path,
+                metadata_features=parsed_quality_features,
+                acquisition_timestamp=acquisition_timestamp,
+            )
+            if quality_service is not None
+            else None
+        )
+        if scene_quality is not None:
+            assessment_id = f"sqa-{uuid.uuid4().hex[:12]}"
+            review_id = f"sqr-{uuid.uuid4().hex[:12]}"
+            scene_quality["assessment_id"] = assessment_id
+            scene_quality["review_id"] = review_id if scene_quality.get("review_required") else None
+            scene_quality["assessed_at"] = _utc_now_iso()
+            quality_repository = getattr(request.app.state, "sar_quality_repository", None)
+            if quality_repository is not None:
+                try:
+                    quality_repository.create_assessment(
+                        assessment_id=assessment_id,
+                        review_id=review_id,
+                        scene_token_sha256=sha256,
+                        features=scene_quality.get("features", {}),
+                        assessment=scene_quality,
+                    )
+                except Exception:
+                    # Preserve the SAR detection result while making failed QA persistence explicit.
+                    scene_quality["quality_flags"] = sorted(
+                        set(scene_quality.get("quality_flags", []) + ["assessment_persistence_failed"])
+                    )
+                    scene_quality["review_required"] = True
+                    scene_quality["human_review_required"] = True
+                    scene_quality["recommended_action"] = "manual_scene_quality_review"
+                    scene_quality["persistence_status"] = "failed"
+            else:
+                scene_quality["persistence_status"] = "unavailable"
+            if scene_quality.get("persistence_status") is None:
+                scene_quality["persistence_status"] = "saved"
     except Exception as exc:
+        logger.exception("SAR image preprocessing or deterministic inference failed")
         stored_path.unlink(missing_ok=True)
         preview_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"SAR image preprocessing or inference failed: {exc}",
+            detail="SAR image preprocessing or deterministic inference failed.",
         ) from exc
 
     has_geo = resolved_bounds is not None
     if len(detections) == 0:
         analysis_status = "no_detections"
         message = (
-            "YOLOv8 SAR inference completed: 0 ship detections found above "
-            f"confidence threshold {conf:.2f}."
+            "Adaptive CFAR candidate extraction completed: no bright-target candidates "
+            f"exceeded the configured {sigma_threshold:.1f} sigma threshold."
         )
     elif not has_geo:
         analysis_status = "missing_metadata"
         message = (
-            f"YOLOv8 SAR inference detected {len(detections)} ship(s), "
-            "but geographic bounds are missing for lat/lon projection."
+            f"Adaptive CFAR produced {len(detections)} bright-target candidate(s), "
+            "but geographic bounds are missing for latitude/longitude projection."
         )
     else:
         analysis_status = "completed"
         message = (
-            f"YOLOv8 SAR inference completed: {len(detections)} ship(s) detected "
-            f"on {width}×{height} scene."
+            f"Adaptive CFAR candidate extraction completed: {len(detections)} candidate(s) "
+            f"on {width}×{height} scene. Candidates are not confirmed vessels."
         )
 
     mpa_service = getattr(request.app.state, "mpa_service", None)
@@ -340,7 +394,10 @@ async def analyze_sar_image(
                 "latitude": d.latitude,
                 "longitude": d.longitude,
                 "label": d.label,
-                "notes": "Predicted by YOLOv8n trained on Official SSDD SAR dataset.",
+                "notes": (
+                    "Deterministic bright-target candidate from local-background CFAR-like processing. "
+                    "Not a confirmed ship; the relative score is not a calibrated probability."
+                ),
                 "inside_mpa": bool(mpa_info.get("inside_mpa", False)),
                 "near_mpa": bool(mpa_info.get("near_mpa", False)),
                 "mpa_name": mpa_info.get("mpa_name"),
@@ -348,8 +405,8 @@ async def analyze_sar_image(
                 "mpa_distance_km": mpa_info.get("distance_km"),
             }
         )
-    raw_info = sar_service.get_info()
-    model_info = {**raw_info, "model_path": Path(str(raw_info.get("model_path", "sar_ship_yolov8n.pt"))).name}
+    model_info = sar_service.get_info()
+    model_info["scene_quality"] = scene_quality
     created_at = _utc_now_iso()
 
     _ensure_sar_table(settings.sqlite_path)
@@ -398,5 +455,6 @@ async def analyze_sar_image(
         "geographic_bounds": resolved_bounds,
         "tiff_metadata": tiff_meta,
         "model_info": model_info,
+        "scene_quality": scene_quality,
         "message": message,
     }

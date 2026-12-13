@@ -100,6 +100,7 @@ class MaritimeRepository(ABC):
         review_id: str,
         status: ReviewStatus | None = None,
         notes: str | None = None,
+        actor: str = "analyst",
     ) -> ReviewItemSchema | None:
         """Update analyst review status and/or notes and return the updated item."""
 

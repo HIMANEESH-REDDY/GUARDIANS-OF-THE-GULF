@@ -1,4 +1,5 @@
 import BrowserReportArchive,{evaluationSummary} from './BrowserReportArchive';
+import ArchivedModelEvidence from './ArchivedModelEvidence';
 import ResearchDraftControls from './ResearchDraftControls';
 import {loadEpochs,storeEpochs} from '../data/researchSettings';
 import ResearchNavigation from './ResearchNavigation';
@@ -55,6 +56,7 @@ export default function DatasetLab({onRelease}: {onRelease?:()=>void} = {}){
  const maxLoss=Math.max(.001,...history);
  return <main className="dataset-lab"><ResearchNavigation view="datasets" status="Browser-only baseline"/>
  <div className="lab-body"><div className="lab-intro"><div><p className="lab-kicker">RESEARCH WORKSPACE <span>/</span> EXPERIMENTS</p><h1>Dataset Lab<span>.</span></h1><p>Build, train and evaluate an educational image classifier in your browser.</p></div><div className="lab-tag"><Icon name="lock" size={16}/> Data stays on this device</div></div>
+ <ArchivedModelEvidence/>
  <ResearchDraftControls draftKey="datasets" draft={{epochs,train:training,test:holdout}} disabled={busy} onRelease={!metrics&&!history.length&&!counts.length?onRelease:undefined} onRestore={d=>{setTraining(d.train);setHoldout(d.test);setEpochs(d.epochs);storeEpochs("datasets",d.epochs,100);reset();}}/>
  <div className="lab-pipeline" aria-label="Experiment stages">{stages.map((s,i)=><div className={'lab-step '+(s.done?'done':s.active?'active':'')} key={s.name}><span className="lab-step-num">{s.done?<Icon name="check" size={16}/>:('0'+(i+1))}</span><div><strong>{s.name}</strong><small>{s.detail}</small></div></div>)}</div>
  <div className="lab-workspace"><section className="lab-card lab-datasets"><div className="lab-section-top"><div><p className="lab-overline">01 · DATA INPUT</p><h2>Dataset preparation</h2></div><Icon name="layers"/></div><p>Keep training and evaluation images in separate folders, each organized by class.</p>

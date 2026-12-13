@@ -3,6 +3,7 @@ import { LIVE_AREAS } from '../../data/live';
 import { fmtAge } from '../../format';
 import type { DataMode, NavSectionId } from '../../types';
 import { StatusBadge } from '../ui/StatusBadge';
+import { AnalystPanel } from './AnalystPanel';
 
 export type FeedChoice = 'live' | 'demo' | 'backend';
 
@@ -79,7 +80,7 @@ export function Header({
             onChange={(e) => onFeedChoiceChange(e.target.value as FeedChoice)}
             aria-label="AIS data feed"
           >
-            {backendConfigured ? <option value="backend">Backend API + ML</option> : null}
+            {backendConfigured ? <option value="backend">Backend API (AIS)</option> : null}
             <option value="live">Live AIS (Open Waters)</option>
             <option value="demo">Demo (Synthetic)</option>
           </select>
@@ -110,10 +111,12 @@ export function Header({
             onChange={(e) => onSarModeChange(e.target.value as 'demo' | 'api')}
             aria-label="SAR analysis mode"
           >
-            <option value="api">Trained SAR API (YOLOv8)</option>
+            <option value="api">Deterministic SAR API (CFAR)</option>
             <option value="demo">Demo Mode (Sample)</option>
           </select>
         </label>
+
+        <AnalystPanel />
 
         <div className="os-header-status" role="status">
           <StatusBadge label={modeLabel} tone={modeTone} />

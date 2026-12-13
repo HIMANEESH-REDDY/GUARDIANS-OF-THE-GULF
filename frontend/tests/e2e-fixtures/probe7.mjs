@@ -1,0 +1,11 @@
+import { chromium } from '@playwright/test';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const context = await browser.newContext();
+const page = await context.newPage();
+await page.goto('http://localhost:5173/?section=ais', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(3000);
+console.log('options', await page.locator('select[aria-label="AIS data feed"] option').allTextContents());
+console.log('value', await page.locator('select[aria-label="AIS data feed"]').inputValue());
+console.log('status', (await page.locator('.os-header-status').innerText()).replace(/\n/g, ' | '));
+console.log('rows', await page.locator('table tbody tr').count());
+await browser.close();

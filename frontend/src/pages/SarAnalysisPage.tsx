@@ -26,6 +26,19 @@ import type {
   SarUploadMetadata,
 } from '../types';
 
+interface SarQualityFormState {
+  incidenceAngleDeg: string;
+  geolocationRmseM: string;
+  rangePixelSpacingM: string;
+  azimuthPixelSpacingM: string;
+  signalToNoiseDb: string;
+  speckleCv: string;
+  polarizationCount: string;
+  radiometricCalibrated: string;
+  thermalNoiseRemoved: string;
+  terrainCorrected: string;
+}
+
 interface SarAnalysisPageProps {
   sarMode: 'demo' | 'api';
   onSarModeChange: (mode: 'demo' | 'api') => void;
@@ -80,6 +93,18 @@ export function SarAnalysisPage({
   const [minLon, setMinLon] = useState('');
   const [maxLat, setMaxLat] = useState('');
   const [maxLon, setMaxLon] = useState('');
+  const [qualityForm, setQualityForm] = useState<SarQualityFormState>({
+    incidenceAngleDeg: '',
+    geolocationRmseM: '',
+    rangePixelSpacingM: '',
+    azimuthPixelSpacingM: '',
+    signalToNoiseDb: '',
+    speckleCv: '',
+    polarizationCount: '',
+    radiometricCalibrated: '',
+    thermalNoiseRemoved: '',
+    terrainCorrected: '',
+  });
 
   // Results state
   const [selectedDetectionId, setSelectedDetectionId] = useState<string | null>(
@@ -158,11 +183,49 @@ export function SarAnalysisPage({
       return;
     }
 
+    const acquisitionDate = acqTime.trim() ? new Date(acqTime.trim()) : undefined;
+    if (acquisitionDate && Number.isNaN(acquisitionDate.getTime())) {
+      setValidationError('Acquisition timestamp is invalid. Use ISO 8601 UTC format.');
+      return;
+    }
+
+    const sceneQualityFeatures: Record<string, number | boolean> = {};
+    const numericQualityFields: Array<[string, string]> = [
+      ['incidence_angle_deg', qualityForm.incidenceAngleDeg],
+      ['geolocation_rmse_m', qualityForm.geolocationRmseM],
+      ['range_pixel_spacing_m', qualityForm.rangePixelSpacingM],
+      ['azimuth_pixel_spacing_m', qualityForm.azimuthPixelSpacingM],
+      ['signal_to_noise_db', qualityForm.signalToNoiseDb],
+      ['speckle_cv', qualityForm.speckleCv],
+      ['polarization_count', qualityForm.polarizationCount],
+    ];
+    for (const [key, rawValue] of numericQualityFields) {
+      if (!rawValue.trim()) continue;
+      const parsed = Number(rawValue);
+      if (!Number.isFinite(parsed) || (key === 'polarization_count' && !Number.isInteger(parsed))) {
+        setValidationError(`Invalid scene-quality value for ${key.replaceAll('_', ' ')}.`);
+        return;
+      }
+      sceneQualityFeatures[key] = parsed;
+    }
+
+    const booleanQualityFields: Array<[string, string]> = [
+      ['radiometric_calibrated', qualityForm.radiometricCalibrated],
+      ['thermal_noise_removed', qualityForm.thermalNoiseRemoved],
+      ['terrain_corrected', qualityForm.terrainCorrected],
+    ];
+    for (const [key, rawValue] of booleanQualityFields) {
+      if (rawValue === 'true') sceneQualityFeatures[key] = true;
+      if (rawValue === 'false') sceneQualityFeatures[key] = false;
+    }
+
     const metadata: SarUploadMetadata = {
-      acquisitionTimestamp: acqTime.trim() ? new Date(acqTime.trim()).toISOString() : undefined,
+      acquisitionTimestamp: acquisitionDate?.toISOString(),
       region: region.trim() || undefined,
       source: source.trim() || undefined,
       bounds: parsedBounds.bounds,
+      sceneQualityFeatures:
+        Object.keys(sceneQualityFeatures).length > 0 ? sceneQualityFeatures : undefined,
       fileFormat: selectedFile
         ? selectedFile.name.split('.').pop()?.toUpperCase() ?? 'IMAGE'
         : 'DEMO SCENE',
@@ -171,11 +234,6 @@ export function SarAnalysisPage({
       width: previewDims.w,
       height: previewDims.h,
     };
-
-    if (metadata.acquisitionTimestamp === 'Invalid Date') {
-      setValidationError('Acquisition timestamp is invalid. Use ISO 8601 UTC format.');
-      return;
-    }
 
     setAnalyzing(true);
     try {
@@ -215,12 +273,9 @@ export function SarAnalysisPage({
     },
     {
       key: 'confidence',
-      header: 'Confidence',
+      header: 'CFAR score',
       render: (d) => (
-        <StatusBadge
-          label={`${Math.round(d.confidence * 100)}%`}
-          tone={d.confidence >= 0.8 ? 'success' : d.confidence >= 0.6 ? 'warning' : 'neutral'}
-        />
+        <StatusBadge label={d.confidence.toFixed(2)} tone="info" />
       ),
     },
     {
@@ -256,7 +311,7 @@ export function SarAnalysisPage({
       <section className="os-banner-info">
         <div>
           <span className="os-eyebrow">SYNTHETIC APERTURE RADAR DETECTION</span>
-          <h2>Sentinel-1 SAR Vessel Detection Workspace</h2>
+          <h2>Sentinel-1 SAR Candidate Detection Workspace</h2>
           <p>
             SAR satellites transmit radar pulses that penetrate clouds and darkness to capture metallic
             vessels as bright backscatter targets. Uploaded scenes are archival snapshots—not
@@ -265,7 +320,7 @@ export function SarAnalysisPage({
         </div>
         <div className="os-mode-switch-box">
           <StatusBadge
-            label={sarMode === 'demo' ? 'DEMO MODE — ILLUSTRATIVE ONLY' : 'TRAINED YOLOv8 SAR API'}
+            label={sarMode === 'demo' ? 'DEMO MODE — ILLUSTRATIVE ONLY' : 'DETERMINISTIC ADAPTIVE CFAR'}
             tone={sarMode === 'demo' ? 'demo' : 'info'}
           />
           <div className="os-seg-control">
@@ -274,7 +329,7 @@ export function SarAnalysisPage({
               className={sarMode === 'api' ? 'is-on' : ''}
               onClick={() => onSarModeChange('api')}
             >
-              Trained SAR API
+              Deterministic SAR API
             </button>
             <button
               type="button"
@@ -314,16 +369,12 @@ export function SarAnalysisPage({
               {sarModelInfo && (
                 <div className="os-callout-note">
                   <strong>
-                    {sarModelInfo.model_loaded ? sarModelInfo.architecture : 'Model weights not loaded'}
+                    {sarModelInfo.detector_ready ? sarModelInfo.architecture : 'SAR detector not ready'}
                   </strong>
-                  {sarModelInfo.model_loaded && sarModelInfo.test_metrics?.map50 !== undefined ? (
-                    <span>
-                      {' '}
-                      · SSDD Test mAP@50: {(sarModelInfo.test_metrics.map50 * 100).toFixed(1)}% ·
-                      Precision: {((sarModelInfo.test_metrics.precision ?? 0) * 100).toFixed(1)}% ·
-                      Recall: {((sarModelInfo.test_metrics.recall ?? 0) * 100).toFixed(1)}%
-                    </span>
-                  ) : null}
+                  <span>
+                    {' '}· {sarModelInfo.device} · {sarModelInfo.score_semantics}
+                    {' '}· {sarModelInfo.validation_status}
+                  </span>
                 </div>
               )}
             </>
@@ -424,6 +475,135 @@ export function SarAnalysisPage({
             </div>
           </div>
 
+          {sarMode === 'api' ? (
+            <details className="os-sar-quality-details">
+              <summary>Optional SAR processing metadata</summary>
+              <p className="muted">
+                Enter values from the scene product metadata when available. Leave unknown values blank;
+                the quality engine will mark missing evidence instead of guessing.
+              </p>
+              <div className="os-form-grid">
+                <label className="os-field">
+                  Incidence angle (degrees)
+                  <input
+                    type="number"
+                    min="0"
+                    max="70"
+                    step="0.1"
+                    value={qualityForm.incidenceAngleDeg}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, incidenceAngleDeg: e.target.value }))}
+                    placeholder="35"
+                  />
+                </label>
+                <label className="os-field">
+                  Geolocation RMSE (metres)
+                  <input
+                    type="number"
+                    min="0"
+                    max="1000"
+                    step="0.1"
+                    value={qualityForm.geolocationRmseM}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, geolocationRmseM: e.target.value }))}
+                    placeholder="5"
+                  />
+                </label>
+                <label className="os-field">
+                  Range pixel spacing (metres)
+                  <input
+                    type="number"
+                    min="0.001"
+                    max="1000"
+                    step="0.001"
+                    value={qualityForm.rangePixelSpacingM}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, rangePixelSpacingM: e.target.value }))}
+                    placeholder="10"
+                  />
+                </label>
+                <label className="os-field">
+                  Azimuth pixel spacing (metres)
+                  <input
+                    type="number"
+                    min="0.001"
+                    max="1000"
+                    step="0.001"
+                    value={qualityForm.azimuthPixelSpacingM}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, azimuthPixelSpacingM: e.target.value }))}
+                    placeholder="10"
+                  />
+                </label>
+                <label className="os-field">
+                  Signal-to-noise ratio (dB)
+                  <input
+                    type="number"
+                    min="-100"
+                    max="150"
+                    step="0.1"
+                    value={qualityForm.signalToNoiseDb}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, signalToNoiseDb: e.target.value }))}
+                    placeholder="15"
+                  />
+                </label>
+                <label className="os-field">
+                  Speckle coefficient of variation
+                  <input
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="0.01"
+                    value={qualityForm.speckleCv}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, speckleCv: e.target.value }))}
+                    placeholder="1.2"
+                  />
+                </label>
+                <label className="os-field">
+                  Polarization count
+                  <input
+                    type="number"
+                    min="1"
+                    max="4"
+                    step="1"
+                    value={qualityForm.polarizationCount}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, polarizationCount: e.target.value }))}
+                    placeholder="2"
+                  />
+                </label>
+                <label className="os-field">
+                  Radiometric calibration
+                  <select
+                    value={qualityForm.radiometricCalibrated}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, radiometricCalibrated: e.target.value }))}
+                  >
+                    <option value="">Unknown / not provided</option>
+                    <option value="true">Confirmed</option>
+                    <option value="false">Not performed</option>
+                  </select>
+                </label>
+                <label className="os-field">
+                  Thermal noise removal
+                  <select
+                    value={qualityForm.thermalNoiseRemoved}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, thermalNoiseRemoved: e.target.value }))}
+                  >
+                    <option value="">Unknown / not provided</option>
+                    <option value="true">Confirmed</option>
+                    <option value="false">Not performed</option>
+                  </select>
+                </label>
+                <label className="os-field">
+                  Terrain correction
+                  <select
+                    value={qualityForm.terrainCorrected}
+                    onChange={(e) => setQualityForm((current) => ({ ...current, terrainCorrected: e.target.value }))}
+                  >
+                    <option value="">Unknown / not provided</option>
+                    <option value="true">Confirmed</option>
+                    <option value="false">Not performed</option>
+                  </select>
+                </label>
+              </div>
+            </details>
+          ) : null}
+
           <div className="os-analyze-actions">
             <button
               type="button"
@@ -499,6 +679,59 @@ export function SarAnalysisPage({
         </section>
       </div>
 
+      {latestAnalysis?.sceneQuality ? (
+        <section className="os-card" aria-label="SAR scene quality assessment">
+          <div className="os-card-head">
+            <div>
+              <h3>3. SAR Scene Quality Assessment</h3>
+              <p>
+                Deterministic quality checks over available raster metrics and scene metadata.
+                This score measures evidence quality, not vessel presence or threat probability.
+              </p>
+            </div>
+            <StatusBadge
+              label={latestAnalysis.sceneQuality.quality_band.toUpperCase()}
+              tone={latestAnalysis.sceneQuality.quality_band === 'high' ? 'success' : 'warning'}
+            />
+          </div>
+          <div className="os-kpi-grid">
+            <div className="os-kpi">
+              <span>Rule-based quality index</span>
+              <strong>{latestAnalysis.sceneQuality.quality_score}/100</strong>
+            </div>
+            <div className="os-kpi">
+              <span>Data sufficiency</span>
+              <strong>{latestAnalysis.sceneQuality.data_sufficiency}</strong>
+            </div>
+            <div className="os-kpi">
+              <span>Additional quality review</span>
+              <strong>{latestAnalysis.sceneQuality.review_required ? 'Yes' : 'No'}</strong>
+            </div>
+            <div className="os-kpi">
+              <span>Pixel quality</span>
+              <strong>{latestAnalysis.sceneQuality.pixel_quality_status ?? 'Not assessed'}</strong>
+            </div>
+          </div>
+          {latestAnalysis.sceneQuality.missing_fields.length ? (
+            <div className="os-callout-note">
+              <strong>Missing scene metadata</strong>
+              <p>{latestAnalysis.sceneQuality.missing_fields.join(' · ')}</p>
+            </div>
+          ) : null}
+          {latestAnalysis.sceneQuality.quality_flags.length ? (
+            <div className="os-callout-note">
+              <strong>Quality flags</strong>
+              <p>{latestAnalysis.sceneQuality.quality_flags.join(' · ')}</p>
+            </div>
+          ) : null}
+          <div className="os-callout-note">
+            <strong>Recommended next step</strong>
+            <p>{latestAnalysis.sceneQuality.recommended_action}</p>
+            <small>{latestAnalysis.sceneQuality.score_semantics} · Human review required</small>
+          </div>
+        </section>
+      ) : null}
+
       {sarAnalyses.length > 0 && (
         <section className="os-card" aria-label="Historical SAR scene archive">
           <div className="os-card-head">
@@ -534,12 +767,12 @@ export function SarAnalysisPage({
             <div className="os-card-head">
               <div>
                 <h3>
-                  Detected Vessels ({latestAnalysis.numberOfDetections})
+                  Bright-Target Candidates ({latestAnalysis.numberOfDetections})
                 </h3>
                 <p>
                   Analysis ID: <span className="os-mono">{latestAnalysis.analysisId}</span> · Format:{' '}
                   {latestAnalysis.metadata.fileFormat}
-                  {latestAnalysis.isDemo ? ' · DEMO MODE (Illustrative, not real ML inference)' : ''}
+                  {latestAnalysis.isDemo ? ' · DEMO MODE (Illustrative, not real SAR processing)' : ''}
                 </p>
               </div>
               <button type="button" className="os-btn-primary" onClick={onGoToCorrelation}>

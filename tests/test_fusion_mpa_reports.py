@@ -2,23 +2,22 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
-import pytest
+import numpy as np
+from PIL import Image
+
 from fastapi.testclient import TestClient
 
 from src.backend.app import create_app
-from src.backend.config import PROJECT_ROOT, Settings
+from src.backend.config import Settings
 from src.backend.security import SlidingWindowRateLimiter
 
 
 def _settings(tmp_path: Path, seed: bool = True) -> Settings:
     return Settings(
-        model_path=PROJECT_ROOT / "models" / "oceansentinel_model.joblib",
-        metrics_path=PROJECT_ROOT / "models" / "metrics.json",
-        sar_model_path=PROJECT_ROOT / "models" / "sar_ship_yolov8n.pt",
-        sar_metrics_path=PROJECT_ROOT / "models" / "sar_metrics.json",
         db_backend="sqlite",
         sqlite_path=tmp_path / "fusion_test.db",
         uploads_dir=tmp_path / "uploads",
@@ -75,14 +74,18 @@ def test_ais_csv_preview_import_validation_and_persistence(tmp_path: Path) -> No
         assert "Socotra" in (detail["records"][0]["mpa_name"] or "")
 
 
-def test_real_sar_correlation_alerts_mpa_and_reports(tmp_path: Path) -> None:
-    sar_img = PROJECT_ROOT / "data" / "ssdd_yolo" / "images" / "test" / "000001.jpg"
-    if not sar_img.exists() or not (PROJECT_ROOT / "models" / "sar_ship_yolov8n.pt").exists():
-        pytest.skip("SSDD test image or SAR YOLOv8 weights not present")
+def _synthetic_sar_scene() -> bytes:
+    rng = np.random.default_rng(9)
+    image = rng.normal(22.0, 1.5, (128, 128)).clip(0, 255).astype(np.uint8)
+    image[60:70, 60:70] = 245
+    buffer = io.BytesIO()
+    Image.fromarray(image, mode="L").save(buffer, format="PNG")
+    return buffer.getvalue()
 
+
+def test_cfar_sar_correlation_alerts_mpa_and_reports(tmp_path: Path) -> None:
     cfg = _settings(tmp_path, seed=True)
-    # 000001.jpg has 1 ship around pixel center (241.9, 98.3) on 416x323.
-    # Choose bounds so detection projects near (12.20, 53.20) inside Socotra Archipelago; add one unmatched AIS outside and no match for detection if AIS far away.
+    # The synthetic bright target projects inside the Socotra MPA for deterministic integration testing.
     far_ais_csv = (
         "mmsi,vessel_name,latitude,longitude,observed_at,speed_knots,course_deg\n"
         "419555001,FAR TRADER,10.00,56.00,2026-12-12T10:10:00Z,10.2,180\n"
@@ -117,11 +120,11 @@ def test_real_sar_correlation_alerts_mpa_and_reports(tmp_path: Path) -> None:
         ).json()
         ds_id = imp["dataset_id"]
 
-        # Analyze real unseen SSDD SAR chip via YOLOv8
+        # Analyze a synthetic bright-target SAR scene via deterministic CFAR
         bounds = json.dumps({"minLat": 11.9, "minLon": 52.8, "maxLat": 12.5, "maxLon": 53.5})
         sar = client.post(
             "/api/sar/analyze",
-            files={"file": ("000001.jpg", sar_img.read_bytes(), "image/jpeg")},
+            files={"file": ("synthetic_scene.png", _synthetic_sar_scene(), "image/png")},
             data={
                 "acquisition_timestamp": "2026-12-12T10:00:00Z",
                 "region": "Socotra Corridor",
@@ -194,7 +197,7 @@ def test_real_sar_correlation_alerts_mpa_and_reports(tmp_path: Path) -> None:
             params={"format": "txt", "sar_analysis_id": sar_id},
         )
         assert rpt_txt.status_code == 200
-        assert "OCEANSENTINEL AI" in rpt_txt.text
+        assert "STARFORGE" in rpt_txt.text
         assert sar_id in rpt_txt.text
         assert "Socotra" in rpt_txt.text
 

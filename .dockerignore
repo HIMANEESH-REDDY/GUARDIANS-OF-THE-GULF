@@ -1,0 +1,68 @@
+# Version control and editor state
+.git
+.gitignore
+.github
+.idea
+.vscode
+
+# Python environments and caches
+.venv
+.venv*/
+**/.venv
+**/.venv*/
+__pycache__
+**/__pycache__
+*.py[cod]
+.pytest_cache
+**/.pytest_cache
+.mypy_cache
+**/.mypy_cache
+.ruff_cache
+**/.ruff_cache
+*.egg-info
+
+# Node dependencies and build output
+frontend/node_modules
+**/node_modules
+frontend/dist
+**/dist
+frontend/tsconfig.tsbuildinfo
+npm-debug.log*
+
+# Runtime state and model artifacts (mounted at runtime, not baked into images)
+data/
+models/
+reports/
+research/
+research_lab/
+runs/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Screenshots and test artifacts
+screenshots/
+**/screenshots/
+**/screenshots/**
+test-results/
+**/test-results/
+playwright-report/
+**/playwright-report/
+coverage/
+**/coverage/
+
+# OS files
+.DS_Store
+Thumbs.db

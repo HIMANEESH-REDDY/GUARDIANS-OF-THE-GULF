@@ -16,6 +16,8 @@ frontend/.env.local
 
 # Local databases and runtime data
 /data/
+# Frontend data modules are source code, not runtime data.
+!/frontend/src/data/
 *.db
 *.sqlite
 *.sqlite3

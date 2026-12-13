@@ -148,8 +148,6 @@ interface DetailProps {
   onToggleWatch: () => void;
   syntheticLabel: boolean;
   marine: { status: 'loading' | 'ok' | 'error'; data?: MarineConditions } | null;
-  onScoreVessel?: () => void;
-  scoring?: boolean;
 }
 
 export function VesselDetail(p: DetailProps) {
@@ -217,27 +215,8 @@ export function VesselDetail(p: DetailProps) {
       </dl>
       {o.mlPrediction && (
         <div className="callout">
-          <strong>OceanSentinel ML assessment</strong>
-          <div>
-            Status: <strong>{o.mlPrediction.observationStatus}</strong> · Confidence: {o.mlPrediction.confidence}
-          </div>
-          <div>
-            Supervised AIS-disabling risk: {(o.mlPrediction.disablingRiskProb * 100).toFixed(1)}%
-            {' '}(threshold {(o.mlPrediction.decisionThreshold * 100).toFixed(1)}% ·{' '}
-            {o.mlPrediction.supervisedDisablingFlagged ? 'Flagged' : 'Below threshold'})
-          </div>
-          <div>
-            Unsupervised anomaly score: {o.mlPrediction.unsupervisedAnomalyScore.toFixed(4)}
-            {' '}({o.mlPrediction.unsupervisedAnomalyFlag ? 'IsolationForest outlier' : 'Nominal'})
-          </div>
-          <div className="muted">{o.mlPrediction.modelScopeNote}</div>
-          {p.onScoreVessel && (
-            <div className="detail-actions">
-              <button type="button" onClick={p.onScoreVessel} disabled={p.scoring}>
-                {p.scoring ? 'Scoring…' : 'Re-score with ML model'}
-              </button>
-            </div>
-          )}
+          <strong>Archived ML output</strong>
+          <div>Historical model record retained for audit only; it is not used by current STARFORGE assessments.</div>
         </div>
       )}
       <div className="callout">
@@ -410,11 +389,7 @@ export function buildReportText(args: {
       `Speed/course/heading: ${missing(o.speedKnots === undefined ? undefined : `${o.speedKnots} kn`)} / ${missing(o.courseDeg === undefined ? undefined : `${o.courseDeg}°`)} / ${missing(o.headingDeg === undefined ? undefined : `${o.headingDeg}°`)}`,
       `Last report: ${fmtUtc(o.observedAt)} (age ${fmtAge(o.observedAt, args.refMs)})`,
       `Source: ${o.source}${o.synthetic ? ' | SYNTHETIC DEMO DATA' : ''}`,
-      ...(o.mlPrediction
-        ? [
-            `Behavioral ML: ${o.mlPrediction.observationStatus} | Disabling risk ${(o.mlPrediction.disablingRiskProb * 100).toFixed(1)}% (threshold ${(o.mlPrediction.decisionThreshold * 100).toFixed(1)}%) | IsolationForest ${o.mlPrediction.unsupervisedAnomalyScore.toFixed(4)} | Confidence ${o.mlPrediction.confidence}`,
-          ]
-        : []),
+      ...(o.mlPrediction ? ['Archived ML output exists in the historical database; it is not used in current STARFORGE assessments.'] : []),
       ...(args.vesselMpaSummary ? [`MPA proximity: ${args.vesselMpaSummary}`] : []),
       '',
     );
@@ -429,7 +404,7 @@ export function buildReportText(args: {
     );
     s.detections.forEach((d) => {
       lines.push(
-        `  * ${d.id}: conf=${Math.round(d.confidence * 100)}%, bbox=[${d.bbox.x}, ${d.bbox.y}, ${d.bbox.width}, ${d.bbox.height}], geo=${typeof d.latitude === 'number' && typeof d.longitude === 'number' ? fmtPos(d.latitude, d.longitude) : 'unavailable'}${d.mpaName ? `, MPA=${d.mpaName}` : ''}`,
+        `  * ${d.id}: CFAR relative score=${d.confidence.toFixed(2)}, bbox=[${d.bbox.x}, ${d.bbox.y}, ${d.bbox.width}, ${d.bbox.height}], geo=${typeof d.latitude === 'number' && typeof d.longitude === 'number' ? fmtPos(d.latitude, d.longitude) : 'unavailable'}${d.mpaName ? `, MPA=${d.mpaName}` : ''}`,
       );
     });
     lines.push('');

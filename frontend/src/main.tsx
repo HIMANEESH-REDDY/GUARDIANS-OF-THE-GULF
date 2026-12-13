@@ -5,6 +5,7 @@ import ResearchConnectionProvider from './components/ResearchConnectionProvider'
 import type { ResearchView } from './components/ResearchNavigation';
 import { ResearchLoading, ResearchBoundary } from './components/ResearchShell';
 import { isResearchView as isOfflineResearchView } from './data/researchNavigation';
+import { installIdentityFetch } from './services/auth';
 import './styles.css';
 import './dashboard.css';
 
@@ -67,6 +68,8 @@ function ResearchWorkspace({initial}: {initial: ResearchView}) {
     })}
   </div>;
 }
+
+installIdentityFetch();
 
 const initial = readView();
 createRoot(document.getElementById('root')!).render(

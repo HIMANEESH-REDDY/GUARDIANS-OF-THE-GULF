@@ -1,6 +1,7 @@
 import ResearchNavigation from './ResearchNavigation';
 import benchmark from '../data/historicalBenchmark.json';
 import adaptionHistoricalDraft from '../data/adaptionHistoricalDraft.json';
+import { archivedDraftMatches } from '../data/archivedDraftMatches';
 import AcademicReportControls from './AcademicReportControls';
 import ArchivedThreeModelReport from './ArchivedThreeModelReport';
 import BenchmarkUncertainty from './BenchmarkUncertainty';
@@ -98,9 +99,12 @@ export default function HistoricalBenchmark() {
       </div>
       <section aria-labelledby="hb-adaption">
         <h2 id="hb-adaption">Adaption | Archived research report</h2>
-        <p><strong>Saved cloud-generated draft; not a new evaluation.</strong> The six numerical values were checked against the archived benchmark. External generalization and split independence are not certified by this draft.</p>
-        <p>{adaptionHistoricalDraft.text}</p>
-        <p>Provider: {adaptionHistoricalDraft.provider} | Model: {adaptionHistoricalDraft.model}. The saved draft requires no API call, local language model, credential, or raw image.</p>
+        <p><strong>Saved cloud-generated draft; not a new evaluation.</strong> External generalization and geographic independence are not certified by this draft.</p>
+        {archivedDraftMatches(benchmark, adaptionHistoricalDraft) ? <>
+          <p>Archived sample count, source commit and five structured metrics match. This check does not independently verify the report prose.</p>
+          <p>{adaptionHistoricalDraft.text}</p>
+          <p>Provider: {adaptionHistoricalDraft.provider} | Model: {adaptionHistoricalDraft.model}. No new API call or local language model is required.</p>
+        </> : <p role="alert">Saved draft withheld: its provenance or metric metadata does not match the archived benchmark.</p>}
         <AcademicReportControls />
       </section>
       <section aria-labelledby="hb-limits"><h2 id="hb-limits">Limitations / pending validation</h2><ul>{benchmark.limitations.map(item => <li key={item}>{item}</li>)}</ul></section>

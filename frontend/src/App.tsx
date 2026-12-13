@@ -11,8 +11,10 @@ import { lerpLatLon } from './geo';
 import { AisMonitoringPage } from './pages/AisMonitoringPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { CorrelationPage } from './pages/CorrelationPage';
+import { IntelligencePage } from './pages/IntelligencePage';
 import { OverviewPage } from './pages/OverviewPage';
 import { SarAnalysisPage } from './pages/SarAnalysisPage';
+import { SarQualityLabPage } from './pages/SarQualityLabPage';
 import {
   checkMpaPointsApi,
   fetchAisDatasetsApi,
@@ -99,7 +101,15 @@ function displayAt(
 
 function initialSectionFromUrl(): NavSectionId {
   const sec = new URLSearchParams(window.location.search).get('section');
-  if (sec === 'ais' || sec === 'sar' || sec === 'correlation' || sec === 'alerts') return sec;
+  if (
+    sec === 'ais' ||
+    sec === 'sar' ||
+    sec === 'quality' ||
+    sec === 'correlation' ||
+    sec === 'intelligence' ||
+    sec === 'alerts'
+  )
+    return sec;
   return 'overview';
 }
 
@@ -126,7 +136,7 @@ export default function App() {
   });
   const sarModeManualRef = useRef(false);
 
-  // In local dev without env vars, detect if FastAPI with loaded SAR weights is running at 127.0.0.1:8000.
+  // In local dev without env vars, detect whether the deterministic SAR API is ready at 127.0.0.1:8000.
   useEffect(() => {
     if (!import.meta.env.DEV || sarEnvUrl || backendUrl || sarModeManualRef.current) return;
     const sarParam = new URLSearchParams(window.location.search).get('sar');
@@ -134,8 +144,8 @@ export default function App() {
     let cancelled = false;
     fetch('http://127.0.0.1:8000/api/health', { signal: AbortSignal.timeout(2500) })
       .then((r) => (r.ok ? r.json() : null))
-      .then((h: { sar_model_loaded?: boolean } | null) => {
-        if (!cancelled && h?.sar_model_loaded && !sarModeManualRef.current) {
+      .then((h: { sar_detector_ready?: boolean } | null) => {
+        if (!cancelled && h?.sar_detector_ready && !sarModeManualRef.current) {
           setSarMode('api');
         }
       })
@@ -197,7 +207,6 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(300);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [scoringVesselId, setScoringVesselId] = useState<string | null>(null);
   const hoverTimeout = useRef<number | undefined>(undefined);
   const trackFetchedFor = useRef<Set<string>>(new Set());
 
@@ -553,24 +562,6 @@ export default function App() {
     }
   };
 
-  const scoreVesselById = async (id: string) => {
-    if (!adapter.scoreVessel) return;
-    setScoringVesselId(id);
-    try {
-      const mlPrediction = await adapter.scoreVessel(id);
-      setSnapshot((s) =>
-        s
-          ? {
-              ...s,
-              vessels: s.vessels.map((v) => (v.id === id ? { ...v, mlPrediction } : v)),
-            }
-          : s,
-      );
-    } finally {
-      setScoringVesselId((cur) => (cur === id ? null : cur));
-    }
-  };
-
   const toggleWatch = (id: string) =>
     setWatchlist((w) => {
       const n = new Set(w);
@@ -686,6 +677,9 @@ export default function App() {
 
   return (
     <div className="os-shell">
+      <a className="os-skip-link" href="#os-main-content">
+        Skip to main content
+      </a>
       <Sidebar
         active={section}
         onSelect={navigateSection}
@@ -695,7 +689,7 @@ export default function App() {
         sarDetectionsCount={latestSar?.numberOfDetections ?? 0}
         feedModeLabel={
           feedChoice === 'backend'
-            ? 'FastAPI Backend + ML'
+            ? 'FastAPI Backend (AIS Rules + Model 3 QA)'
             : feedChoice === 'live'
               ? 'Open Waters Live AIS'
               : 'Demo Fixtures (Synthetic)'
@@ -729,7 +723,7 @@ export default function App() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="os-content-scroll">
+        <main id="os-main-content" tabIndex={-1} className="os-content-scroll">
           {section === 'overview' && (
             <OverviewPage
               vessels={displayVessels}
@@ -830,9 +824,7 @@ export default function App() {
               onRetryLoad={() => setLoadNonce((n) => n + 1)}
               marine={marine}
               backendUrl={effectiveApiUrl}
-              canScorePersisted={Boolean(adapter.scoreVessel)}
-              onScoreVessel={(id) => void scoreVesselById(id)}
-              scoringVesselId={scoringVesselId}
+              onOpenIntelligence={() => navigateSection('intelligence')}
               onOpenReport={() => navigateSection('alerts')}
               replay={replay}
               replayMs={replayMs}
@@ -882,6 +874,10 @@ export default function App() {
             />
           )}
 
+          {section === 'quality' && (
+            <SarQualityLabPage apiBaseUrl={effectiveApiUrl} />
+          )}
+
           {section === 'correlation' && (
             <CorrelationPage
               sarMode={sarMode}
@@ -918,6 +914,14 @@ export default function App() {
                 if (matchAlert) setSelectedAlertId(matchAlert.id);
                 navigateSection('alerts');
               }}
+            />
+          )}
+
+          {section === 'intelligence' && (
+            <IntelligencePage
+              apiBaseUrl={effectiveApiUrl}
+              selectedVesselId={selectedId}
+              selectedVesselName={selectedDisplay?.obs.name ?? selectedId ?? undefined}
             />
           )}
 

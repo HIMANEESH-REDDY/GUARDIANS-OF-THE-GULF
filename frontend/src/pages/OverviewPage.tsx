@@ -100,8 +100,8 @@ export function OverviewPage(p: OverviewPageProps) {
           <span className="os-eyebrow">DUAL-SOURCE MARITIME SURVEILLANCE</span>
           <h2>AIS Behavioral Intelligence &amp; Archival SAR Correlation</h2>
           <p>
-            Combines persisted AIS archive/fleet telemetry, trained YOLOv8n Sentinel-1 SAR ship
-            detection, spatial–temporal AIS–SAR matching, and Marine Protected Area context.
+            Combines persisted AIS archive/fleet telemetry, deterministic CFAR Sentinel-1 SAR
+            candidate detection, spatial-temporal AIS-SAR matching, and Marine Protected Area context.
             Last updated: {p.sarAnalyses[0]?.analyzedAt ? fmtUtc(p.sarAnalyses[0].analyzedAt) : fmtUtc(new Date(p.refMs).toISOString())}.
           </p>
         </div>

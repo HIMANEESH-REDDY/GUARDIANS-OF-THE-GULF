@@ -40,7 +40,7 @@ export interface VesselObservation {
   beamM?: number;
   draughtM?: number;
   navStatus?: number;
-  /** Optional behavioral ML prediction supplied by OceanSentinel backend. */
+  /** Optional historical ML prediction retained for audit; not used by current STARFORGE engines. */
   mlPrediction?: MlPredictionSummary;
 }
 
@@ -89,6 +89,18 @@ export interface TrackPoint {
   gapBefore?: boolean;
 }
 
+/** Provenance for a live feed snapshot: where it came from and how fresh it is. */
+export interface FeedMeta {
+  source: string;
+  /** Subscribed coverage box [minLat, minLon, maxLat, maxLon], when known. */
+  bbox?: [number, number, number, number];
+  /** Provider-side maximum observation age for this snapshot, in hours. */
+  maxAgeHours?: number;
+  fetchedAt: string;
+  vesselCount: number;
+  latestObservedAt?: string;
+}
+
 export interface MaritimeSnapshot {
   vessels: VesselObservation[];
   reviews: ReviewItem[];
@@ -97,6 +109,8 @@ export interface MaritimeSnapshot {
   latestObservedAt?: string;
   /** Source credit lines that must travel with this data (provider attribution). */
   attribution?: string;
+  /** Structured feed provenance (live sources only). */
+  feed?: FeedMeta;
 }
 
 export interface FeedStatus {
@@ -116,8 +130,6 @@ export interface MaritimeAdapter {
   getTrack?(vesselId: string): Promise<TrackPoint[]>;
   /** Optional persistent review update (supported when backed by OceanSentinel API). */
   updateReview?(reviewId: string, patch: Partial<Pick<ReviewItem, 'status' | 'notes'>>): Promise<ReviewItem>;
-  /** Optional on-demand ML re-scoring for a persisted vessel. */
-  scoreVessel?(vesselId: string): Promise<MlPredictionSummary>;
 }
 
 /** A vessel positioned for display (observed, or interpolated during replay — always labeled). */
@@ -143,7 +155,9 @@ export type NavSectionId =
   | 'overview'
   | 'ais'
   | 'sar'
+  | 'quality'
   | 'correlation'
+  | 'intelligence'
   | 'alerts'
   | 'heatmap';
 
@@ -167,6 +181,7 @@ export interface SarUploadMetadata {
   region?: string;
   source?: string;
   bounds?: SarGeoBounds;
+  sceneQualityFeatures?: Record<string, number | boolean>;
   fileFormat: string;
   fileName: string;
   fileSizeBytes: number;
@@ -186,6 +201,7 @@ export interface SarBoundingBox {
 
 export interface SarDetection {
   id: string;
+  /** Uncalibrated relative CFAR candidate score; not a probability. */
   confidence: number;
   bbox: SarBoundingBox;
   latitude?: number;
@@ -199,6 +215,24 @@ export interface SarDetection {
   mpaDistanceKm?: number;
 }
 
+export interface SarSceneQualityAssessment {
+  engine?: string;
+  version?: string;
+  quality_score: number;
+  quality_band: 'low' | 'moderate' | 'high';
+  data_sufficiency: 'insufficient' | 'partial' | 'sufficient';
+  missing_fields: string[];
+  quality_flags: string[];
+  score_method?: string;
+  score_semantics: string;
+  review_required: boolean;
+  human_review_required?: boolean;
+  recommended_action: string;
+  pixel_quality_status?: string | null;
+  model_probability?: number | null;
+  features?: Record<string, number | boolean | null>;
+}
+
 export interface SarAnalysisResult {
   analysisId: string;
   status: SarAnalysisStatus;
@@ -210,6 +244,7 @@ export interface SarAnalysisResult {
   analyzedAt: string;
   isDemo: boolean;
   statusMessage: string;
+  sceneQuality?: SarSceneQualityAssessment;
 }
 
 export type CorrelationStatus =
@@ -238,6 +273,7 @@ export interface CorrelationRecord {
   nearestMpaName?: string;
   mpaDistanceKm?: number;
   linkedBehavioralFlag?: boolean;
+  linkedAisRuleFlag?: boolean;
 }
 
 export interface MapSarDetection {
@@ -371,6 +407,7 @@ export interface BackendCorrelationItem {
   mpa_distance_km?: number | null;
   mpa_explanation?: string | null;
   linked_behavioral_flag: boolean;
+  linked_ais_rule_flag?: boolean;
   linked_disabling_risk?: number | null;
   reason: string;
   created_at: string;
@@ -385,6 +422,7 @@ export interface BackendCorrelationSummary {
   unmatched_ais_in_scene_count: number;
   alerts_created_or_updated: number;
   mpa_overlap_count: number;
+  ais_rule_flagged_matches?: number;
 }
 
 export interface BackendCorrelationRun {

@@ -516,6 +516,7 @@ class SQLiteMaritimeRepository(MaritimeRepository):
         review_id: str,
         status: ReviewStatus | None = None,
         notes: str | None = None,
+        actor: str = "analyst",
     ) -> ReviewItemSchema | None:
         updates: list[str] = []
         params: list[Any] = []
@@ -556,7 +557,7 @@ class SQLiteMaritimeRepository(MaritimeRepository):
                     ", ".join(action_parts) or "updated",
                     status or str(existing["status"]),
                     (notes if notes is not None else str(existing["notes"] or ""))[:500],
-                    "analyst",
+                    actor,
                     now_iso,
                 ),
             )

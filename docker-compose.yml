@@ -1,0 +1,72 @@
+name: starforge
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: starforge-backend:${STARFORGE_VERSION:-0.4.0}
+    restart: unless-stopped
+    # Lets the backend reach a host-run Ollama/LLM on Linux as well as Docker Desktop.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      OCEANSENTINEL_DB_BACKEND: sqlite
+      OCEANSENTINEL_SQLITE_PATH: /app/data/oceansentinel.db
+      OCEANSENTINEL_UPLOADS_DIR: /app/data/uploads
+      OCEANSENTINEL_MODEL_PATH: /app/models/oceansentinel_model.joblib
+      OCEANSENTINEL_METRICS_PATH: /app/models/metrics.json
+      OCEANSENTINEL_SAR_MODEL_PATH: /app/models/sar_ship_yolov8n.pt
+      OCEANSENTINEL_SAR_METRICS_PATH: /app/models/sar_metrics.json
+      OCEANSENTINEL_SAR_QUALITY_MODEL_PATH: /app/models/sar_scene_quality_xgb.json
+      OCEANSENTINEL_SAR_QUALITY_METRICS_PATH: /app/models/sar_scene_quality_metrics.json
+      OCEANSENTINEL_SAR_QUALITY_UPLOADS_DIR: /app/data/sar_workspace/uploads
+      OCEANSENTINEL_SAR_QUALITY_PREVIEWS_DIR: /app/data/sar_workspace/previews
+      OCEANSENTINEL_SAR_QUALITY_EXPORTS_DIR: /app/data/sar_workspace/exports
+      OCEANSENTINEL_SAR_QUALITY_MAX_UPLOAD_BYTES: ${OCEANSENTINEL_SAR_QUALITY_MAX_UPLOAD_BYTES:-536870912}
+      OCEANSENTINEL_SAR_QUALITY_REVIEWER_KEYS: ${OCEANSENTINEL_SAR_QUALITY_REVIEWER_KEYS:-}
+      OCEANSENTINEL_CORS_ORIGINS: ${STARFORGE_DOCKER_CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173}
+      OCEANSENTINEL_SEED_ON_STARTUP: ${OCEANSENTINEL_SEED_ON_STARTUP:-true}
+      STARFORGE_LLM_BASE_URL: ${STARFORGE_LLM_BASE_URL:-}
+      STARFORGE_LLM_API_KEY: ${STARFORGE_LLM_API_KEY:-}
+      STARFORGE_LLM_MODEL: ${STARFORGE_LLM_MODEL:-}
+      STARFORGE_LLM_TIMEOUT_SECONDS: ${STARFORGE_LLM_TIMEOUT_SECONDS:-45}
+      STARFORGE_LLM_TEMPERATURE: ${STARFORGE_LLM_TEMPERATURE:-0.1}
+    volumes:
+      - starforge_data:/app/data
+      - ./models:/app/models:ro
+    ports:
+      - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/}
+        VITE_SAR_API_URL: ${VITE_SAR_API_URL:-}
+        VITE_SATELLITE_TILE_URL: ${VITE_SATELLITE_TILE_URL:-}
+        VITE_SATELLITE_ATTRIBUTION: ${VITE_SATELLITE_ATTRIBUTION:-}
+    image: starforge-frontend:${STARFORGE_VERSION:-0.4.0}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-0.0.0.0}:${FRONTEND_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  starforge_data:
+    name: starforge_data

@@ -168,6 +168,7 @@ export function CorrelationPage({
         nearestMpaName: item.nearest_mpa_name ?? undefined,
         mpaDistanceKm: typeof item.mpa_distance_km === 'number' ? item.mpa_distance_km : undefined,
         linkedBehavioralFlag: item.linked_behavioral_flag,
+        linkedAisRuleFlag: item.linked_ais_rule_flag ?? item.linked_behavioral_flag,
       }));
     }
     return correlateSarDetectionsWithAis(selectedSarAnalysis, vessels, {
@@ -331,7 +332,7 @@ export function CorrelationPage({
             <strong>{r.matchedVesselName}</strong>
             <small>
               {r.matchedMmsi ? `MMSI ${r.matchedMmsi}` : r.matchedVesselId}
-              {r.linkedBehavioralFlag ? ' · Behavioral Flag' : ''}
+              {r.linkedAisRuleFlag ? ' · AIS Rule Signal' : ''}
             </small>
           </div>
         ) : (
@@ -370,7 +371,7 @@ export function CorrelationPage({
           <span className="os-eyebrow">MULTI-SOURCE CORRELATION &amp; ARCHIVAL REPLAY</span>
           <h2>AIS + SAR Spatial–Temporal Correlation</h2>
           <p>
-            Compares persisted YOLOv8 SAR detections against archived AIS CSV datasets or active
+            Compares persisted SAR bright-target candidates against archived AIS CSV datasets or active
             vessels within configurable spatial, temporal, and MPA proximity tolerances. A spatial–temporal
             match indicates consistency only; unmatched detections are flagged as Potential AIS-Dark
             contacts for human review—never confirmed proof of illegal activity.

@@ -20,7 +20,7 @@ type Props={onClose:()=>void;onSelect:(id:string)=>void;vessels:DisplayVessel[];
 export default function PhotorealisticMap(props:Props){
  const host=useRef<HTMLDivElement>(null);const session=useRef<{C:any;viewer:any;records:Map<string,{record:PhotoObservation;handle:any}>;models:Map<string,{record:PhotoObservation;handle:any}>}|null>(null);
  const current=useRef(props);current.current=props;
- const [token,setToken]=useState('');const [active,setActive]=useState(false);const [ready,setReady]=useState(false);const [status,setStatus]=useState('Optional licensed photogrammetry.');const [run,setRun]=useState(0);
+ const [token,setToken]=useState(import.meta.env.VITE_CESIUM_ION_TOKEN ?? '');const [active,setActive]=useState(false);const [ready,setReady]=useState(false);const [status,setStatus]=useState('Optional licensed photogrammetry.');const [run,setRun]=useState(0);
  const [modelsEnabled,setModelsEnabled]=useState(true);const [modelCount,setModelCount]=useState(0);
  const [overlayCount,setOverlayCount]=useState(0);const [overlayError,setOverlayError]=useState(false);
  useEffect(()=>{if(!run||!host.current)return;let dead=false;let viewer:any;let tiles:any;let handler:any;let tileTimer:number|undefined;let loaded=false;let restoreToken:(()=>void)|undefined;

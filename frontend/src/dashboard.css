@@ -101,3 +101,32 @@ body { font-size:13px; }
 /* Preserve native map navigation button contrast. */
 .app .maplibregl-ctrl-group button { background-color: #f1f5f9; color:#172332; min-height:29px; border-radius:0; padding:0; }
 .app .maplibregl-ctrl-group button:hover:not(:disabled) {background-color:#dbe6ed;}
+
+/* Compact educational demo presentation; no changes to other data modes. */
+.demo-map.map-only .topbar{min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;padding:7px 12px}
+.demo-map.map-only .brand{grid-column:1;grid-row:1;gap:8px}
+.demo-map.map-only .brand-mark{width:28px;height:28px}
+.demo-map.map-only .brand-mark svg{width:18px;height:18px}
+.demo-map.map-only .brand strong{font-size:12px}
+.demo-map.map-only .brand-sub{display:none}
+.demo-map.map-only .topbar .search{display:block;grid-column:2;grid-row:1;order:0;min-width:0;width:100%;max-width:none}
+.demo-map.map-only .search input{min-height:30px;padding:4px 9px;font-size:12px}
+.demo-map.map-only .top-actions{grid-column:1/-1;grid-row:2;margin:0;min-width:0;flex-wrap:wrap;justify-content:flex-start;gap:4px;overflow:visible;padding:2px}
+.demo-map.map-only .top-actions>*{flex-shrink:0}
+.demo-map.map-only .top-actions button{min-height:30px;padding:5px 8px;font-size:11px}
+.demo-map.map-only .banner[role=note]{padding:5px 12px;font-size:11px;line-height:1.35}
+.demo-map.map-only .layout{padding:5px}
+.demo-map.map-only .stage-badges{top:8px;left:8px;right:8px;gap:4px}
+.demo-map.map-only .atlas-view-btn[aria-pressed=true]{border-color:#74d6e8;background:#17445a}
+@media(min-width:1450px){.demo-map.map-only .topbar{grid-template-columns:auto minmax(140px,280px) minmax(0,1fr)}.demo-map.map-only .top-actions{grid-column:3;grid-row:1}}
+
+@media(max-width:600px){.demo-map.map-only .topbar{gap:4px 8px;padding:6px 8px}.demo-map.map-only .top-actions{gap:3px}.demo-map.map-only .top-actions button{padding:4px 7px;min-height:32px;max-width:100%;white-space:normal}.demo-map.map-only .top-actions .feed-pill{max-width:100%;flex-wrap:wrap}.demo-map.map-only .stage-badges{gap:3px}.demo-map.map-only .stage-badges .atlas-view-btn{font-size:10px;padding:4px 6px}}
+
+/* Collapsible controls preserve map space on small demonstration viewports. */
+.demo-tools-toggle{display:none}
+@media(max-width:900px){
+.demo-map.map-only .top-actions .demo-tools-toggle{display:inline-flex;align-items:center;order:5}
+.demo-map.map-only .top-actions[data-demo-expanded=false]>button:not(.demo-primary-action):not(.demo-tools-toggle){display:none}
+.demo-map.map-only .top-actions .feed-pill{order:-2}
+.demo-map.map-only .top-actions .demo-primary-action{order:-1}
+}

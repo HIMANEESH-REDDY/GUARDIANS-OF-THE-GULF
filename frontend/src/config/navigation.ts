@@ -25,14 +25,21 @@ export const NAV_ITEMS: NavItemConfig[] = [
     id: 'ais',
     label: 'AIS Monitoring',
     shortLabel: 'AIS',
-    description: 'Live/backend/demo vessel tracking, behavioral ML scoring, and track replay',
+    description: 'Live/backend/demo vessel tracking, deterministic AIS rule analysis, and track replay',
     enabled: true,
   },
   {
     id: 'sar',
     label: 'SAR Image Analysis',
     shortLabel: 'SAR',
-    description: 'Satellite radar imagery upload, preview, and vessel detection inspection',
+    description: 'Satellite radar upload, deterministic bright-target candidates, and scene-quality inspection',
+    enabled: true,
+  },
+  {
+    id: 'quality',
+    label: 'SAR Quality Lab',
+    shortLabel: 'Quality Lab',
+    description: 'Sentinel-1 SAFE provenance, independent scene annotation, and approved Model 3 datasets',
     enabled: true,
   },
   {
@@ -40,6 +47,14 @@ export const NAV_ITEMS: NavItemConfig[] = [
     label: 'AIS–SAR Correlation',
     shortLabel: 'Correlation',
     description: 'Spatial-temporal comparison between SAR detections and AIS reports',
+    enabled: true,
+  },
+  {
+    id: 'intelligence',
+    label: 'Intelligence Reasoning',
+    shortLabel: 'Intelligence',
+    description:
+      'Deterministic SAR, AIS and fusion evidence with an optional citation-bound reasoning layer',
     enabled: true,
   },
   {

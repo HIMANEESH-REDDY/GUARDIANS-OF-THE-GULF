@@ -110,7 +110,7 @@ def build_combined_report_payload(
     return {
         "report_id": report_id,
         "generated_at": _utc_now_iso(),
-        "platform": "OceanSentinel AI — Historical SAR + AIS Maritime Intelligence",
+        "platform": "STARFORGE — Maritime Evidence Intelligence",
         "ais_summary": {
             "total_persisted_vessels": len(snapshot.vessels),
             "selected_vessel": selected_vessel.model_dump() if selected_vessel else None,
@@ -124,7 +124,7 @@ def build_combined_report_payload(
         "alerts_and_reviews": related_reviews,
         "limitations_and_disclaimers": [
             "Unmatched SAR detections are Potential AIS-Dark contacts for analyst review — never confirmed proof of illegal fishing or wrongdoing.",
-            "AIS behavioral ML risk scores reflect historical transponder/registry patterns and do not independently prove intentional AIS disabling.",
+            "Deterministic AIS rule signals are track-quality and kinematic checks; they do not prove intentional disabling or illegal activity.",
             "SAR scenes represent uploaded archival imagery snapshots, not continuous live satellite surveillance.",
             "Presence inside or near a Marine Protected Area provides conservation context only and requires regulatory verification.",
         ],
@@ -133,7 +133,7 @@ def build_combined_report_payload(
 
 def render_report_text(report: dict[str, Any]) -> str:
     lines: list[str] = [
-        "OCEANSENTINEL AI — COMBINED MARITIME INTELLIGENCE INVESTIGATION REPORT",
+        "STARFORGE — COMBINED MARITIME EVIDENCE INVESTIGATION REPORT",
         "========================================================================",
         f"Report ID:       {report['report_id']}",
         f"Generated At:    {report['generated_at']}",
@@ -142,26 +142,23 @@ def render_report_text(report: dict[str, Any]) -> str:
 
     ais = report.get("ais_summary", {})
     sel = ais.get("selected_vessel")
-    lines.append("1. AIS VESSEL & BEHAVIORAL ML FINDINGS")
+    lines.append("1. AIS VESSEL & DETERMINISTIC RULE FINDINGS")
     lines.append("--------------------------------------")
     lines.append(f"Total persisted AIS vessels in database: {ais.get('total_persisted_vessels', 0)}")
     if sel:
         lines.append(f"Selected Vessel: {sel.get('name') or sel.get('id')} (ID: {sel.get('id')}, MMSI: {sel.get('mmsi') or 'N/A'})")
         lines.append(f"Position: {sel.get('latitude')}, {sel.get('longitude')} | Observed: {sel.get('observedAt')}")
         lines.append(f"Category: {sel.get('category')} | Flag: {sel.get('flag') or 'N/A'} | Synthetic: {sel.get('synthetic')}")
-        ml = sel.get("mlPrediction")
-        if ml:
+        if sel.get("mlPrediction"):
             lines.append(
-                f"Behavioral ML: Status={ml['observationStatus']}, DisablingRisk={ml['disablingRiskProb']:.1%} "
-                f"(threshold {ml['decisionThreshold']:.1%}), UnsupervisedAnomaly={ml['unsupervisedAnomalyFlag']} "
-                f"(score {ml['unsupervisedAnomalyScore']:.4f}), Confidence={ml['confidence']}"
+                "Archived ML output exists in the historical database; it is not used by current STARFORGE assessments."
             )
     else:
         lines.append("No specific AIS vessel selected for this report.")
     lines.append("")
 
     sar = report.get("sar_analysis")
-    lines.append("2. SAR SCENE & YOLOv8 DETECTION SUMMARY")
+    lines.append("2. SAR SCENE & ADAPTIVE CFAR CANDIDATE SUMMARY")
     lines.append("---------------------------------------")
     if sar:
         lines.append(f"Analysis ID: {sar['analysis_id']} | File: {sar['filename']} ({sar['file_format']}, {sar['width']}x{sar['height']} px)")
@@ -172,7 +169,7 @@ def render_report_text(report: dict[str, Any]) -> str:
         lines.append(f"Detection Count:  {sar['number_of_detections']}")
         for d in sar.get("detections", []):
             lines.append(
-                f"  - {d['id']} | conf={d['confidence']:.2%} | bbox={d['bbox']} | "
+                f"  - {d['id']} | CFAR relative score={d['confidence']:.3f} | bbox={d['bbox']} | "
                 f"lat={d.get('latitude') if d.get('latitude') is not None else 'N/A'}, "
                 f"lon={d.get('longitude') if d.get('longitude') is not None else 'N/A'}"
             )
@@ -258,7 +255,7 @@ def render_report_csv(report: dict[str, Any]) -> str:
             "mmsi",
             "vessel_name",
             "classification_or_status",
-            "confidence",
+            "score_value_not_probability",
             "latitude",
             "longitude",
             "distance_km",

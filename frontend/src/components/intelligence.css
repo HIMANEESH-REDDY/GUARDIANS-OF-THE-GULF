@@ -1,0 +1,76 @@
+.intel-panel { gap: 10px; }
+.intel-panel code { color: var(--cyan); font-size: 12px; }
+.intel-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.intel-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .03em;
+  color: var(--muted);
+  background: #0f1a26;
+}
+.intel-chip-on { color: #b7f3fa; border-color: #4d8695; background: #1b3948; }
+.intel-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.intel-scope { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.intel-error { color: var(--red); font-size: 12px; line-height: 1.5; }
+.intel-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.intel-stats > div {
+  border: 1px solid #2a394b; border-radius: 7px; padding: 7px 6px; background: #142130;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.intel-stats strong { font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; }
+.intel-stats span { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.intel-demo-note { font-size: 10px; color: var(--amber); line-height: 1.4; }
+.intel-map { width: 100%; height: 118px; border: 1px solid #2a394b; border-radius: 7px; background: #071521; }
+.intel-map rect { fill: #071521; }
+.intel-dot { stroke: #04121f; stroke-width: .5; }
+.intel-dot-matched { fill: var(--green); }
+.intel-dot-ambiguous { fill: var(--amber); }
+.intel-dot-unmatched { fill: var(--red); }
+.intel-section { border-top: 1px solid var(--line); padding-top: 7px; }
+.intel-section summary { cursor: pointer; font-size: 11px; font-weight: 650; color: #c3d1e0; padding: 3px 0; }
+.intel-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 7px; }
+.intel-list li { border: 1px solid #2a394b; border-radius: 7px; padding: 7px 8px; background: #101c29; }
+.intel-list p { margin: 3px 0 0; font-size: 11px; line-height: 1.45; color: #c6d5e3; }
+.intel-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.intel-id { font-size: 10px; font-weight: 650; color: #9fdbe4; overflow-wrap: anywhere; }
+.intel-ref { color: #7f96a8 !important; font-size: 9px !important; overflow-wrap: anywhere; }
+.intel-score { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--amber); flex: none; }
+.intel-sev, .intel-status {
+  font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  border-radius: 4px; padding: 2px 5px; border: 1px solid currentColor;
+}
+.intel-sev-high, .intel-status-unmatched { color: #ff8890; }
+.intel-sev-medium, .intel-status-ambiguous { color: #efbf76; }
+.intel-sev-low, .intel-sev-info { color: #9db8c4; }
+.intel-status-matched { color: #63d9a4; }
+.intel-warn { color: var(--amber) !important; }
+.intel-ask { border-top: 1px solid var(--line); padding-top: 9px; display: grid; gap: 6px; }
+.intel-ask label { font-size: 11px; font-weight: 650; }
+.intel-ask textarea { resize: vertical; font-size: 12px; }
+.intel-answer { border-top: 1px solid var(--line); padding-top: 9px; }
+.intel-answer h3 { margin: 0; font-size: 13px; }
+.intel-answer h4 { margin: 8px 0 2px; font-size: 11px; color: #c3d1e0; }
+.intel-answer p { margin: 4px 0; font-size: 12px; line-height: 1.5; }
+.intel-answer ul { margin: 3px 0 0 16px; padding: 0; font-size: 11px; line-height: 1.5; }
+.intel-mode { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.intel-disclaimer { color: #8fa5ba !important; font-size: 10px !important; border-top: 1px dashed #2a394b; padding-top: 6px; }
+.intel-report {
+  max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: 10px; line-height: 1.5;
+  background: #071521; border: 1px solid #2a394b; border-radius: 7px; padding: 8px; margin: 6px 0;
+}
+.intel-evidence li { background: #0d1926; }
+
+/* Full-page layout used by the intelligence navigation section. */
+.intel-page { max-width: 1040px; }
+.intel-page-body .intel-panel {
+  background: var(--os-surface);
+  border: 1px solid var(--os-border);
+  border-radius: 12px;
+  padding: 20px;
+}
+.intel-page-body .intel-map { height: 280px; }
+.intel-page-body .intel-stats { gap: 10px; }
+.intel-page-body .intel-section summary { font-size: 12px; }

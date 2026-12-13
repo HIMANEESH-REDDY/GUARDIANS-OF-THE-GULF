@@ -8,10 +8,6 @@ import { LoadingState } from '../components/ui/LoadingState';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { MARINE_ATTRIBUTION, type MarineConditions } from '../data/marine';
 import { fmtAge, fmtPos, fmtUtc, freshnessOf, missing } from '../format';
-import {
-  mapPredictResultToSummary,
-  predictBehavioralProfile,
-} from '../services/aisApi';
 import type { HoverInfo, ViewRequest } from '../three/GlobeScene';
 import type { ModelStatus } from '../three/vesselModelPlan';
 import type {
@@ -21,7 +17,6 @@ import type {
   Layers,
   MapSarDetection,
   MaritimeSnapshot,
-  MlPredictionSummary,
   MpaFeatureCollection,
   MpaMetadata,
   Quality,
@@ -69,9 +64,7 @@ interface AisMonitoringPageProps {
   onRetryLoad: () => void;
   marine: { status: 'loading' | 'ok' | 'error'; data?: MarineConditions } | null;
   backendUrl: string;
-  canScorePersisted: boolean;
-  onScoreVessel: (id: string) => void;
-  scoringVesselId: string | null;
+  onOpenIntelligence: () => void;
   onOpenReport: () => void;
   // Replay controls
   replay: boolean;
@@ -95,63 +88,10 @@ interface AisMonitoringPageProps {
 
 export function AisMonitoringPage(p: AisMonitoringPageProps) {
   const [viewMode, setViewMode] = useState<'split' | 'map' | 'table'>('split');
-  const [scorerOpen, setScorerOpen] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
-
-  // Coordinate & behavioral profile scorer state (uses existing POST /api/predict)
-  const [coordForm, setCoordForm] = useState({
-    name: 'CUSTOM VESSEL',
-    mmsi: '419000999',
-    vessel_class: 'drifting_longlines',
-    latitude: '11.45',
-    longitude: '74.20',
-    hours: '320',
-    positions: '780',
-    active_hours: '210',
-    gaps_count: '18',
-    disabling_over_12_hours: '2',
-  });
-  const [customResult, setCustomResult] = useState<MlPredictionSummary | null>(null);
-  const [customBusy, setCustomBusy] = useState(false);
-  const [customError, setCustomError] = useState('');
 
   const selectedDisplay = p.vessels.find((v) => v.obs.id === p.selectedId) ?? null;
   const selectedTrack = p.selectedId ? p.tracks[p.selectedId] ?? [] : [];
-
-  const handleCustomPredict = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!p.backendUrl) {
-      setCustomError(
-        'Backend API URL (VITE_MARITIME_API_URL) is not configured. Connect the FastAPI backend to score custom behavioral profiles.',
-      );
-      return;
-    }
-    setCustomBusy(true);
-    setCustomError('');
-    try {
-      const res = await predictBehavioralProfile(p.backendUrl, {
-        name: coordForm.name.trim() || undefined,
-        mmsi: coordForm.mmsi.trim() || undefined,
-        vessel_class: coordForm.vessel_class,
-        latitude: Number(coordForm.latitude),
-        longitude: Number(coordForm.longitude),
-        hours: Number(coordForm.hours),
-        positions: Number(coordForm.positions),
-        active_hours: Number(coordForm.active_hours),
-        gaps_count: Number(coordForm.gaps_count),
-        disabling_over_12_hours: Number(coordForm.disabling_over_12_hours),
-        is_fishing: ['trawlers', 'drifting_longlines', 'set_gillnets'].includes(
-          coordForm.vessel_class,
-        ),
-        persist: false,
-      });
-      setCustomResult(mapPredictResultToSummary(res));
-    } catch (err) {
-      setCustomError(err instanceof Error ? err.message : 'Prediction request failed.');
-    } finally {
-      setCustomBusy(false);
-    }
-  };
 
   const columns: TableColumn<DisplayVessel>[] = [
     {
@@ -321,9 +261,9 @@ export function AisMonitoringPage(p: AisMonitoringPageProps) {
           <button
             type="button"
             className="os-btn-secondary"
-            onClick={() => setScorerOpen((v) => !v)}
+            onClick={p.onOpenIntelligence}
           >
-            {scorerOpen ? 'Hide Behavioral Scorer' : 'Score Coordinates / Profile'}
+            Open AI Intelligence
           </button>
           <button
             type="button"
@@ -341,127 +281,6 @@ export function AisMonitoringPage(p: AisMonitoringPageProps) {
           datasets={p.aisDatasets}
           onDatasetsChanged={p.onAisDatasetsChange}
         />
-      )}
-
-      {scorerOpen && (
-        <section className="os-card">
-          <div className="os-card-head">
-            <div>
-              <h3>Coordinate &amp; Behavioral Profile Scoring (POST /api/predict)</h3>
-              <p>
-                Evaluates aggregated AIS behavioral features using the trained tabular model. This does
-                not analyze SAR imagery or prove intentional AIS shutdown.
-              </p>
-            </div>
-            <StatusBadge label="Behavioral ML" tone="info" />
-          </div>
-          <form className="os-form-grid" onSubmit={(e) => void handleCustomPredict(e)}>
-            <label className="os-field">
-              Vessel Name
-              <input
-                value={coordForm.name}
-                onChange={(e) => setCoordForm({ ...coordForm, name: e.target.value })}
-              />
-            </label>
-            <label className="os-field">
-              MMSI
-              <input
-                value={coordForm.mmsi}
-                onChange={(e) => setCoordForm({ ...coordForm, mmsi: e.target.value })}
-              />
-            </label>
-            <label className="os-field">
-              Vessel Class
-              <select
-                value={coordForm.vessel_class}
-                onChange={(e) => setCoordForm({ ...coordForm, vessel_class: e.target.value })}
-              >
-                <option value="trawlers">trawlers</option>
-                <option value="drifting_longlines">drifting_longlines</option>
-                <option value="set_gillnets">set_gillnets</option>
-                <option value="cargo">cargo</option>
-                <option value="tanker">tanker</option>
-                <option value="supply_vessel">supply_vessel</option>
-              </select>
-            </label>
-            <label className="os-field">
-              Latitude
-              <input
-                type="number"
-                step="0.001"
-                value={coordForm.latitude}
-                onChange={(e) => setCoordForm({ ...coordForm, latitude: e.target.value })}
-              />
-            </label>
-            <label className="os-field">
-              Longitude
-              <input
-                type="number"
-                step="0.001"
-                value={coordForm.longitude}
-                onChange={(e) => setCoordForm({ ...coordForm, longitude: e.target.value })}
-              />
-            </label>
-            <label className="os-field">
-              Total Hours
-              <input
-                type="number"
-                min="0"
-                value={coordForm.hours}
-                onChange={(e) => setCoordForm({ ...coordForm, hours: e.target.value })}
-              />
-            </label>
-            <label className="os-field">
-              Positions
-              <input
-                type="number"
-                min="0"
-                value={coordForm.positions}
-                onChange={(e) => setCoordForm({ ...coordForm, positions: e.target.value })}
-              />
-            </label>
-            <label className="os-field">
-              AIS Gaps Count
-              <input
-                type="number"
-                min="0"
-                value={coordForm.gaps_count}
-                onChange={(e) => setCoordForm({ ...coordForm, gaps_count: e.target.value })}
-              />
-            </label>
-            <label className="os-field">
-              Disabling Events (&gt;12h)
-              <input
-                type="number"
-                min="0"
-                value={coordForm.disabling_over_12_hours}
-                onChange={(e) =>
-                  setCoordForm({ ...coordForm, disabling_over_12_hours: e.target.value })
-                }
-              />
-            </label>
-            <div className="os-form-submit">
-              <button type="submit" className="os-btn-primary" disabled={customBusy}>
-                {customBusy ? 'Scoring…' : 'Run Behavioral Prediction'}
-              </button>
-            </div>
-          </form>
-
-          {customError ? <p className="os-error-banner">{customError}</p> : null}
-          {customResult ? (
-            <div className="os-predict-result">
-              <strong>Prediction Result: {customResult.observationStatus}</strong>
-              <span>
-                Supervised disabling risk: {(customResult.disablingRiskProb * 100).toFixed(1)}%
-                (threshold {(customResult.decisionThreshold * 100).toFixed(1)}%) · Unsupervised
-                IsolationForest score: {customResult.unsupervisedAnomalyScore.toFixed(4)} (
-                {customResult.unsupervisedAnomalyFlag ? 'Outlier' : 'Nominal'}) · Confidence:{' '}
-                {customResult.confidence}
-              </span>
-              <small>{customResult.modelScopeNote}</small>
-            </div>
-          ) : null}
-        </section>
       )}
 
       {p.loading ? <LoadingState title="Loading AIS vessel feed…" /> : null}
@@ -618,53 +437,12 @@ export function AisMonitoringPage(p: AisMonitoringPageProps) {
               </div>
 
               {selectedDisplay.obs.mlPrediction && (
-                <div className="os-ml-callout">
-                  <div className="os-ml-head">
-                    <strong>Behavioral ML Assessment</strong>
-                    <StatusBadge
-                      label={selectedDisplay.obs.mlPrediction.observationStatus}
-                      tone={
-                        selectedDisplay.obs.mlPrediction.observationStatus === 'Potential Anomaly'
-                          ? 'danger'
-                          : selectedDisplay.obs.mlPrediction.observationStatus === 'Insufficient Data'
-                            ? 'warning'
-                            : 'success'
-                      }
-                    />
-                  </div>
+                <div className="os-callout-note">
+                  <strong>Archived ML output</strong>
                   <p>
-                    Supervised AIS-disabling risk:{' '}
-                    <strong>
-                      {(selectedDisplay.obs.mlPrediction.disablingRiskProb * 100).toFixed(1)}%
-                    </strong>{' '}
-                    (threshold{' '}
-                    {(selectedDisplay.obs.mlPrediction.decisionThreshold * 100).toFixed(1)}%) ·
-                    Confidence: {selectedDisplay.obs.mlPrediction.confidence}
+                    This historical model result is retained for audit only. Current STARFORGE
+                    assessments use deterministic AIS rules and do not use this prediction.
                   </p>
-                  <p>
-                    Unsupervised IsolationForest anomaly score:{' '}
-                    <strong>
-                      {selectedDisplay.obs.mlPrediction.unsupervisedAnomalyScore.toFixed(4)}
-                    </strong>{' '}
-                    (
-                    {selectedDisplay.obs.mlPrediction.unsupervisedAnomalyFlag
-                      ? 'Behavioral outlier'
-                      : 'Nominal'}
-                    )
-                  </p>
-                  <small>{selectedDisplay.obs.mlPrediction.modelScopeNote}</small>
-                  {p.canScorePersisted ? (
-                    <button
-                      type="button"
-                      className="os-btn-secondary"
-                      disabled={p.scoringVesselId === selectedDisplay.obs.id}
-                      onClick={() => p.onScoreVessel(selectedDisplay.obs.id)}
-                    >
-                      {p.scoringVesselId === selectedDisplay.obs.id
-                        ? 'Re-scoring…'
-                        : 'Re-score with ML Model'}
-                    </button>
-                  ) : null}
                 </div>
               )}
 

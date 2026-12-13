@@ -1,16 +1,92 @@
-"""Backend SAR-AIS spatial-temporal correlation, MPA context, and SAR alert generation."""
+"""Deterministic SAR-AIS spatial-temporal correlation, AIS rule context, MPA checks, and alerts."""
 
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import uuid
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from src.backend.mpa import MpaCatalogService
 from src.backend.sar_module.matching import _time_delta, haversine_km
+from src.intelligence.ais_rules import analyse_ais
+from src.intelligence.geo import parse_time
+from src.intelligence.schemas import AisAnalysisRequest, AisPoint, VesselTrack
+
+
+def _ais_rule_flag_maps(
+    records: list[dict[str, Any]],
+) -> tuple[dict[str, bool], dict[str, bool]]:
+    """Map deterministic track-rule signals by MMSI and vessel ID; never consult archived ML scores."""
+    grouped: dict[str, list[AisPoint]] = defaultdict(list)
+    identities: dict[str, dict[str, Any]] = {}
+
+    for record in records:
+        observed_at = str(record.get("observed_at") or "").strip()
+        mmsi = str(record.get("mmsi") or "").strip() or None
+        vessel_id = str(record.get("vessel_id") or "").strip() or None
+        key = f"mmsi:{mmsi}" if mmsi else (f"vessel:{vessel_id}" if vessel_id else "")
+        if not key or not observed_at:
+            continue
+        try:
+            parse_time(observed_at)
+            latitude = float(record["latitude"])
+            longitude = float(record["longitude"])
+            if not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
+                continue
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+
+        def optional_number(value: Any, low: float, high: float) -> float | None:
+            try:
+                number = float(value)
+            except (TypeError, ValueError, OverflowError):
+                return None
+            return number if math.isfinite(number) and low <= number <= high else None
+
+        point = AisPoint(
+            latitude=latitude,
+            longitude=longitude,
+            observed_at=observed_at,
+            speed_knots=optional_number(record.get("speed_knots"), 0.0, 102.3),
+            course_deg=optional_number(record.get("course_deg"), 0.0, 359.999999),
+        )
+        grouped[key].append(point)
+        identity = identities.setdefault(
+            key,
+            {"mmsi": mmsi, "vessel_ids": set(), "name": record.get("vessel_name")},
+        )
+        if vessel_id:
+            identity["vessel_ids"].add(vessel_id)
+
+    if not grouped:
+        return {}, {}
+
+    tracks = [
+        VesselTrack(
+            vessel_id=key,
+            name=identities[key].get("name"),
+            mmsi=identities[key].get("mmsi"),
+            points=points,
+        )
+        for key, points in grouped.items()
+    ]
+    analysis = analyse_ais(AisAnalysisRequest(tracks=tracks))
+    flagged_track_ids = {alert.vessel_id for alert in analysis.alerts}
+
+    by_mmsi: dict[str, bool] = {}
+    by_vessel: dict[str, bool] = {}
+    for key, identity in identities.items():
+        flagged = key in flagged_track_ids
+        if identity.get("mmsi"):
+            by_mmsi[str(identity["mmsi"])] = flagged
+        for vessel_id in identity["vessel_ids"]:
+            by_vessel[str(vessel_id)] = flagged
+    return by_mmsi, by_vessel
 
 
 def _utc_now_iso() -> str:
@@ -97,27 +173,6 @@ def run_backend_correlation(
         bounds = json.loads(sar_row["bounds_json"]) if sar_row["bounds_json"] else None
         acq_ts = sar_row["acquisition_timestamp"]
 
-        # Load behavioral ML lookup by MMSI / vessel_id from persisted predictions
-        pred_rows = conn.execute(
-            """
-            SELECT p.vessel_id, p.mmsi, p.disabling_risk_prob, p.supervised_disabling_flagged,
-                   p.unsupervised_anomaly_flag, p.observation_status
-            FROM ml_predictions p
-            INNER JOIN (
-                SELECT COALESCE(vessel_id, mmsi, CAST(id AS TEXT)) AS key_col, MAX(id) AS max_id
-                FROM ml_predictions
-                GROUP BY COALESCE(vessel_id, mmsi, CAST(id AS TEXT))
-            ) latest ON p.id = latest.max_id
-            """
-        ).fetchall()
-        ml_by_mmsi: dict[str, sqlite3.Row] = {}
-        ml_by_vessel: dict[str, sqlite3.Row] = {}
-        for pr in pred_rows:
-            if pr["mmsi"]:
-                ml_by_mmsi[str(pr["mmsi"]).strip()] = pr
-            if pr["vessel_id"]:
-                ml_by_vessel[str(pr["vessel_id"]).strip()] = pr
-
         ais_source_label = "active_vessels"
         ais_rows: list[dict[str, Any]] = []
         if ais_dataset_id:
@@ -168,6 +223,16 @@ def run_backend_correlation(
                 )
 
     timed_ais = [a for a in ais_rows if a.get("observed_at")]
+    ais_rule_by_mmsi, ais_rule_by_vessel = _ais_rule_flag_maps(timed_ais)
+
+    def _rules_for(record: dict[str, Any]) -> bool:
+        mmsi = str(record.get("mmsi") or "").strip()
+        vessel_id = str(record.get("vessel_id") or "").strip()
+        return bool(
+            (ais_rule_by_mmsi.get(mmsi, False) if mmsi else False)
+            or (ais_rule_by_vessel.get(vessel_id, False) if vessel_id else False)
+        )
+
     run_id = f"corr-{uuid.uuid4().hex[:12]}"
     created_at = _utc_now_iso()
 
@@ -253,15 +318,8 @@ def run_backend_correlation(
                 matched_key = str(matched_ais_record_id or matched_vessel_id or matched_mmsi or matched_vessel_name)
                 matched_ais_keys.add(matched_key)
 
-                ml_row = (ml_by_vessel.get(matched_vessel_id) if matched_vessel_id else None) or (
-                    ml_by_mmsi.get(str(matched_mmsi)) if matched_mmsi else None
-                )
-                if ml_row is not None:
-                    linked_disabling_risk = float(ml_row["disabling_risk_prob"])
-                    linked_behavioral_flag = bool(
-                        ml_row["supervised_disabling_flagged"] or ml_row["unsupervised_anomaly_flag"]
-                    )
-                    matched_vessel_id = matched_vessel_id or ml_row["vessel_id"]
+                # A linked AIS rule flag is contextual evidence only, not proof of intent.
+                linked_behavioral_flag = _rules_for(best_a)
 
                 extra_cand_note = (
                     f" ({len(candidates)} candidate AIS records fell within tolerance)"
@@ -293,7 +351,7 @@ def run_backend_correlation(
                                 f"MPA contextual proximity: SAR detection {det_id} "
                                 f"(matched AIS '{matched_vessel_name}') {dist_desc} MPA '{mpa_info['mpa_name']}'."
                             ),
-                            "confidence": det_conf,
+                            "confidence": None,
                             "observed_at": acq_ts,
                             "source": f"MPA Proximity Check ({sar_row['filename']})",
                             "evidence_refs": [
@@ -330,19 +388,13 @@ def run_backend_correlation(
                     f"{nearest_note} Classified as Potential AIS-Dark Vessel for analyst review — not confirmed evidence of illegal activity."
                 )
                 if create_alerts:
-                    # Link any nearby behavioral anomaly vessel if nearest within 50 km has high behavioral flag
+                    # Link nearby deterministic AIS rule signals as context, never as proof of intent.
                     linked_vid = None
                     if nearest_any is not None and nearest_any[0] <= 50.0:
                         na = nearest_any[2]
-                        ml_row = (ml_by_vessel.get(na.get("vessel_id") or "") if na.get("vessel_id") else None) or (
-                            ml_by_mmsi.get(str(na.get("mmsi") or "")) if na.get("mmsi") else None
-                        )
-                        if ml_row is not None and (
-                            ml_row["supervised_disabling_flagged"] or ml_row["unsupervised_anomaly_flag"]
-                        ):
-                            linked_vid = ml_row["vessel_id"]
+                        if _rules_for(na):
+                            linked_vid = na.get("vessel_id")
                             linked_behavioral_flag = True
-                            linked_disabling_risk = float(ml_row["disabling_risk_prob"])
 
                     mpa_note = (
                         f" Location falls inside MPA '{mpa_info['mpa_name']}'."
@@ -360,11 +412,11 @@ def run_backend_correlation(
                             "vessel_id": linked_vid,
                             "kind": "inconsistent_observation",
                             "summary": (
-                                f"Unmatched SAR detection {det_id} on {sar_row['filename']} "
-                                f"(YOLOv8 conf {det_conf:.0%}) at {float(lat):.4f}, {float(lon):.4f}."
+                                f"Unmatched SAR bright-target candidate {det_id} on {sar_row['filename']} "
+                                f"(relative CFAR score {det_conf:.2f}) at {float(lat):.4f}, {float(lon):.4f}."
                                 f"{mpa_note} Potential AIS-dark contact requiring verification."
                             ),
-                            "confidence": det_conf,
+                            "confidence": None,
                             "observed_at": acq_ts,
                             "source": f"SAR-AIS Correlation ({sar_row['filename']})",
                             "evidence_refs": [
@@ -414,6 +466,7 @@ def run_backend_correlation(
                 "mpa_distance_km": mpa_info.get("distance_km"),
                 "mpa_explanation": mpa_info.get("explanation"),
                 "linked_behavioral_flag": linked_behavioral_flag,
+                "linked_ais_rule_flag": linked_behavioral_flag,
                 "linked_disabling_risk": linked_disabling_risk,
                 "reason": reason,
                 "created_at": created_at,
@@ -443,7 +496,7 @@ def run_backend_correlation(
                         "longitude": a["longitude"],
                         "observed_at": a["observed_at"],
                         "time_delta_minutes": round(t_min, 2),
-                        "note": "AIS report inside SAR scene footprint with no corresponding YOLOv8 SAR detection (small/wooden hull, sea clutter, or temporal offset).",
+                        "note": "AIS report inside the SAR scene footprint with no corresponding CFAR candidate. Small targets, sea clutter, image quality, or timing may explain the difference.",
                     }
                 )
 
@@ -458,6 +511,7 @@ def run_backend_correlation(
         "unmatched_ais_in_scene_count": len(unmatched_ais),
         "alerts_created_or_updated": len(alerts_to_upsert),
         "mpa_overlap_count": sum(1 for i in items if i["inside_mpa"] or i["near_mpa"]),
+        "ais_rule_flagged_matches": sum(1 for i in items if i["linked_behavioral_flag"]),
     }
 
     with sqlite3.connect(db_path, timeout=30.0) as conn:
@@ -712,6 +766,7 @@ def get_correlation_run(db_path: Path, run_id: str) -> dict[str, Any] | None:
                 "mpa_distance_km": ir["mpa_distance_km"],
                 "mpa_explanation": ir["mpa_explanation"],
                 "linked_behavioral_flag": bool(ir["linked_behavioral_flag"]),
+                "linked_ais_rule_flag": bool(ir["linked_behavioral_flag"]),
                 "linked_disabling_risk": ir["linked_disabling_risk"],
                 "reason": ir["reason"],
                 "created_at": ir["created_at"],

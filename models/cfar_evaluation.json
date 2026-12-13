@@ -1,0 +1,128 @@
+{
+  "best_f1_threshold": 3.0,
+  "caveat": "Synthetic benchmark only. Targets are simple bright rectangles rendered over simulated speckle and clutter, not real labelled Sentinel-1 chips. Scores are uncalibrated relative candidate scores, not probabilities. These numbers must not be presented as field performance, and a real labelled SAR benchmark is required before operational claims.",
+  "chosen_threshold": 3.8,
+  "chosen_threshold_metrics": {
+    "detections": 83,
+    "f1": 0.83871,
+    "false_negatives": 7,
+    "false_positives": 18,
+    "mean_matched_iou": 0.91265,
+    "precision": 0.783133,
+    "recall": 0.902778,
+    "sigma_threshold": 3.8,
+    "true_positives": 65
+  },
+  "chosen_threshold_source": "SarCfarInferenceService.predict_image default sigma_threshold; not tuned on this synthetic benchmark",
+  "iou_threshold": 0.3,
+  "method": {
+    "detector": "adaptive local-background CFAR candidate detector",
+    "matching": "Greedy one-to-one matching of detections to ground truth by bounding-box IoU >= 0.3; detections are visited in relative-score order.",
+    "metrics": "precision = TP/(TP+FP), recall = TP/(TP+FN), F1 = harmonic mean.",
+    "scene_generation": "Gamma-distributed speckle with correlated clutter modulation, deterministic bright rectangular targets at varied contrast, and low-contrast clutter patches. Ground-truth boxes are the rendered targets.",
+    "source": "src/backend/sar_module/imaging.py::cfar_candidates",
+    "window": {
+      "background_radius_px": 24,
+      "guard_radius_px": 5,
+      "max_area_px": 2000,
+      "max_candidates": 500,
+      "min_area_px": 3
+    }
+  },
+  "per_threshold": {
+    "2.50": {
+      "detections": 81,
+      "f1": 0.941177,
+      "false_negatives": 0,
+      "false_positives": 9,
+      "mean_matched_iou": 0.998016,
+      "precision": 0.888889,
+      "recall": 1.0,
+      "sigma_threshold": 2.5,
+      "true_positives": 72
+    },
+    "3.00": {
+      "detections": 75,
+      "f1": 0.979592,
+      "false_negatives": 0,
+      "false_positives": 3,
+      "mean_matched_iou": 0.985976,
+      "precision": 0.96,
+      "recall": 1.0,
+      "sigma_threshold": 3.0,
+      "true_positives": 72
+    },
+    "3.40": {
+      "detections": 77,
+      "f1": 0.966443,
+      "false_negatives": 0,
+      "false_positives": 5,
+      "mean_matched_iou": 0.962076,
+      "precision": 0.935065,
+      "recall": 1.0,
+      "sigma_threshold": 3.4,
+      "true_positives": 72
+    },
+    "3.80": {
+      "detections": 83,
+      "f1": 0.83871,
+      "false_negatives": 7,
+      "false_positives": 18,
+      "mean_matched_iou": 0.91265,
+      "precision": 0.783133,
+      "recall": 0.902778,
+      "sigma_threshold": 3.8,
+      "true_positives": 65
+    },
+    "4.20": {
+      "detections": 74,
+      "f1": 0.767124,
+      "false_negatives": 16,
+      "false_positives": 18,
+      "mean_matched_iou": 0.864247,
+      "precision": 0.756757,
+      "recall": 0.777778,
+      "sigma_threshold": 4.2,
+      "true_positives": 56
+    },
+    "4.60": {
+      "detections": 62,
+      "f1": 0.641791,
+      "false_negatives": 29,
+      "false_positives": 19,
+      "mean_matched_iou": 0.865296,
+      "precision": 0.693548,
+      "recall": 0.597222,
+      "sigma_threshold": 4.6,
+      "true_positives": 43
+    },
+    "5.00": {
+      "detections": 47,
+      "f1": 0.571428,
+      "false_negatives": 38,
+      "false_positives": 13,
+      "mean_matched_iou": 0.744873,
+      "precision": 0.723404,
+      "recall": 0.472222,
+      "sigma_threshold": 5.0,
+      "true_positives": 34
+    }
+  },
+  "scene_count": 12,
+  "scene_shape": [
+    256,
+    256
+  ],
+  "seed": 20261212,
+  "target_count": 72,
+  "thresholds": [
+    2.5,
+    3.0,
+    3.4,
+    3.8,
+    4.2,
+    4.6,
+    5.0
+  ],
+  "validation_status": "synthetic_only"
+}

@@ -1,4 +1,4 @@
-"""Initial synthetic vessel seeding scored dynamically by the real ML pipeline."""
+"""Synthetic vessel fixtures for deterministic AIS and maritime UI acceptance tests."""
 
 from __future__ import annotations
 
@@ -6,21 +6,18 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from src.backend.ml_service import OceanSentinelMLService
 from src.backend.repository import MaritimeRepository
 from src.backend.schemas import (
     ReviewItemSchema,
-    ScoredVesselResult,
     TrackPointSchema,
     VesselCategory,
-    VesselFeatureInput,
     VesselObservationSchema,
 )
 
-SEED_SOURCE = "OceanSentinel Backend Seed (synthetic behavioral profiles)"
+SEED_SOURCE = "STARFORGE Synthetic AIS Demonstration Fixtures"
 
 # Curated synthetic maritime profiles in the Gulf / Indian Ocean shipping corridors.
-# All records are explicitly flagged synthetic=True and scored by the trained model at startup.
+# All records are explicitly synthetic and never treated as real maritime observations.
 _SEED_PROFILES: list[dict[str, Any]] = [
     {
         "id": "os-vessel-1",
@@ -347,103 +344,27 @@ def _build_track(
     return points
 
 
-def build_review_for_prediction(
-    vessel: VesselObservationSchema,
-    pred: ScoredVesselResult,
-    feature_payload: dict[str, Any],
-) -> ReviewItemSchema | None:
-    """Create an analyst review item when the ML model flags risk, anomaly, or insufficient data."""
-    should_flag = (
-        pred.supervised_disabling_flagged
-        or pred.unsupervised_anomaly_flag
-        or pred.observation_status != "Consistent Observation"
-        or pred.disabling_risk_prob >= 0.35
-    )
-    if not should_flag:
-        return None
-
-    gaps = float(feature_payload.get("gaps_count", 0) or 0)
-    if pred.observation_status == "Insufficient Data":
-        kind = "inconsistent_observation"
-        summary = (
-            f"Insufficient behavioral history ({feature_payload.get('hours', 0)}h / "
-            f"{feature_payload.get('positions', 0)} positions) — ML status: {pred.observation_status} "
-            f"(confidence: {pred.confidence})."
-        )
-    elif gaps >= 5 or pred.supervised_disabling_flagged:
-        kind = "reporting_gap"
-        summary = (
-            f"Behavioral ML review ({pred.observation_status}): supervised AIS-disabling risk "
-            f"{pred.disabling_risk_prob:.1%} (threshold {pred.decision_threshold:.1%}), "
-            f"unsupervised anomaly score {pred.unsupervised_anomaly_score:.3f} "
-            f"({'outlier' if pred.unsupervised_anomaly_flag else 'nominal'}), "
-            f"confidence: {pred.confidence}."
-        )
-    else:
-        kind = "inconsistent_observation"
-        summary = (
-            f"Behavioral anomaly review ({pred.observation_status}): unsupervised IsolationForest "
-            f"score {pred.unsupervised_anomaly_score:.3f}, supervised disabling risk "
-            f"{pred.disabling_risk_prob:.1%}, confidence: {pred.confidence}."
-        )
-
-    return ReviewItemSchema(
-        id=f"rev-{vessel.id}",
-        vesselId=vessel.id,
-        kind=kind,
-        summary=summary,
-        confidence=pred.disabling_risk_prob,
-        observedAt=vessel.observedAt,
-        source=vessel.source,
-        evidenceRefs=[
-            f"ml:disabling_risk_prob={pred.disabling_risk_prob:.4f}",
-            f"ml:unsupervised_anomaly_score={pred.unsupervised_anomaly_score:.4f}",
-            f"ml:status={pred.observation_status}",
-            f"obs:{vessel.id}@{vessel.observedAt}",
-        ],
-        status="new",
-        synthetic=vessel.synthetic,
-        notes="",
-        alternativeExplanations=[
-            "Terrestrial or satellite AIS receiver coverage gap in this corridor",
-            "Transponder power cycle, equipment fault, or antenna obstruction",
-            "Registry/AIS formatting discrepancy rather than intentional spoofing",
-            "Behavioral AIS model output only — not direct evidence of illegal activity or SAR detection",
-        ],
-    )
-
-
 def seed_initial_data(
     repo: MaritimeRepository,
-    ml_service: OceanSentinelMLService,
     now: datetime | None = None,
 ) -> int:
-    """Populate SQLite with synthetic seed observations scored by the real ML pipeline."""
+    """Populate the database with clearly labelled synthetic tracks and deterministic review fixtures."""
     if repo.count_vessels() > 0:
         return 0
 
     ref_now = now or datetime.now(timezone.utc)
-    feature_inputs: list[VesselFeatureInput] = []
     for prof in _SEED_PROFILES:
-        feat = dict(prof["features"])
-        feat["vessel_id"] = prof["id"]
-        feature_inputs.append(VesselFeatureInput(**feat))
-
-    predictions = ml_service.score(feature_inputs)
-    scored_at = ref_now.isoformat().replace("+00:00", "Z")
-
-    for prof, feat_input, pred in zip(_SEED_PROFILES, feature_inputs, predictions):
+        features = dict(prof["features"])
         obs_dt = ref_now - timedelta(minutes=int(prof["ageMinutes"]))
         obs_iso = obs_dt.isoformat().replace("+00:00", "Z")
         rec_iso = (obs_dt + timedelta(seconds=12)).isoformat().replace("+00:00", "Z")
 
-        category: VesselCategory = prof["category"]
         vessel = VesselObservationSchema(
             id=prof["id"],
             name=prof["name"],
-            mmsi=str(prof["features"].get("mmsi")) if prof["features"].get("mmsi") else None,
-            imo=str(prof["features"].get("ais_imo")) if prof["features"].get("ais_imo") else None,
-            category=category,
+            mmsi=str(features.get("mmsi")) if features.get("mmsi") else None,
+            imo=str(features.get("ais_imo")) if features.get("ais_imo") else None,
+            category=prof["category"],
             flag=prof.get("flag"),
             latitude=float(prof["latitude"]),
             longitude=float(prof["longitude"]),
@@ -455,8 +376,7 @@ def seed_initial_data(
             source=SEED_SOURCE,
             synthetic=True,
         )
-        feat_dict = feat_input.model_dump()
-        repo.upsert_vessel_observation(vessel, feature_payload=feat_dict)
+        repo.upsert_vessel_observation(vessel)
         track_pts = _build_track(
             lat=vessel.latitude,
             lon=vessel.longitude,
@@ -466,15 +386,33 @@ def seed_initial_data(
             gap_after_idx=prof.get("gapAfterIdx"),
         )
         repo.replace_track_points(vessel.id, track_pts)
-        repo.save_prediction(
-            vessel_id=vessel.id,
-            mmsi=vessel.mmsi,
-            feature_payload=feat_dict,
-            prediction=pred,
-            scored_at=scored_at,
-        )
-        review = build_review_for_prediction(vessel, pred, feat_dict)
-        if review is not None:
+
+        # These review items are synthetic UI fixtures, never real-world alerts.
+        if prof.get("gapAfterIdx") is not None or float(features.get("gaps_count", 0) or 0) >= 5:
+            review = ReviewItemSchema(
+                id=f"rev-ais-{vessel.id}",
+                vesselId=vessel.id,
+                kind="reporting_gap",
+                summary=(
+                    "Synthetic demonstration track contains an inserted AIS observation gap. "
+                    "This fixture is not a real vessel event or evidence of intentional disabling."
+                ),
+                confidence=None,
+                observedAt=obs_iso,
+                source=SEED_SOURCE,
+                evidenceRefs=[
+                    f"synthetic-track:{vessel.id}",
+                    f"obs:{vessel.id}@{obs_iso}",
+                ],
+                status="new",
+                synthetic=True,
+                notes="Synthetic fixture for interface testing only.",
+                alternativeExplanations=[
+                    "Receiver coverage or data ingestion gap",
+                    "Transponder power cycle, equipment fault, or antenna obstruction",
+                    "Legitimate anchoring, fishing, waiting, or manoeuvring activity",
+                ],
+            )
             repo.upsert_review(review)
 
     return len(_SEED_PROFILES)

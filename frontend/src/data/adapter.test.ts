@@ -204,21 +204,6 @@ describe('ApiMaritimeAdapter backend communication', () => {
           { status: 200 },
         );
       }
-      if (url.endsWith('/api/vessels/os-vessel-4/score') && init?.method === 'POST') {
-        return new Response(
-          JSON.stringify({
-            disabling_risk_prob: 0.962,
-            decision_threshold: 0.9089,
-            supervised_disabling_flagged: true,
-            unsupervised_anomaly_score: 0.079,
-            unsupervised_anomaly_flag: true,
-            observation_status: 'Potential Anomaly',
-            confidence: 'Low',
-            model_scope: 'Behavioral AIS model',
-          }),
-          { status: 200 },
-        );
-      }
       return new Response('Not found', { status: 404 });
     });
 
@@ -240,9 +225,6 @@ describe('ApiMaritimeAdapter backend communication', () => {
       expect(updated.status).toBe('reviewing');
       expect(updated.notes).toBe('Verified by analyst');
 
-      const rescored = await adapter.scoreVessel('os-vessel-4');
-      expect(rescored.disablingRiskProb).toBe(0.962);
-      expect(rescored.supervisedDisablingFlagged).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }

@@ -1,0 +1,15 @@
+import { chromium } from '@playwright/test';
+const base = 'http://localhost:5173';
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+const errs = [];
+page.on('console', (m) => { if (m.type() === 'error') errs.push({ text: m.text(), loc: m.location() }); });
+page.on('response', (r) => { if (r.status() >= 400) errs.push({ http: r.status(), url: r.url() }); });
+page.on('pageerror', (e) => errs.push({ pageerror: e.message }));
+await page.goto(`${base}/?section=ais`, { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(3000);
+await page.locator('select[aria-label="AIS data feed"]').selectOption('live');
+await page.waitForTimeout(8000);
+console.log(JSON.stringify(errs, null, 2));
+await browser.close();

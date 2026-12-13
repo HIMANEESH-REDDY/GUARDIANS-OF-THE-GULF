@@ -1,0 +1,7 @@
+﻿# Optional dependencies for archived YOLOv8 experiments only.
+# These packages are not required or imported by the current STARFORGE runtime.
+# Install this file only when reproducing the legacy src/sar_ml training workflow.
+-r requirements.txt
+torch>=2.5.0
+torchvision>=0.20.0
+ultralytics>=8.3.0

@@ -1,0 +1,216 @@
+{
+  "caveat": "Synthetic only. The absolute rates depend on the deliberately broad offset grid, which places true and negative pairs both inside and outside each tolerance. These numbers do not estimate field SAR-AIS agreement; they show how the gate behaves as its distance and time tolerances change. A real evaluation needs contemporaneous, georeferenced SAR chips and complete AIS tracks with known identity.",
+  "default_result": {
+    "correct_vessel_matches": 50,
+    "correct_vessel_rate": 0.595238,
+    "distance_tolerance_km": 15.0,
+    "false_match_rate": 0.666667,
+    "false_matches": 12,
+    "match_rate": 0.595238,
+    "negative_candidates": 18,
+    "time_tolerance_minutes": 120.0,
+    "true_candidates": 84,
+    "true_matches": 50
+  },
+  "documented_defaults": {
+    "distance_tolerance_km": 15.0,
+    "time_tolerance_minutes": 120.0
+  },
+  "method": "Faithful reimplementation of the gate and score selection in src/backend/correlation_service.py::run_backend_correlation, using the real haversine_km and _time_delta primitives. The backend function is SQLite-bound, so it was not invoked directly.",
+  "results": [
+    {
+      "correct_vessel_matches": 8,
+      "correct_vessel_rate": 0.095238,
+      "distance_tolerance_km": 5.0,
+      "false_match_rate": 0.111111,
+      "false_matches": 2,
+      "match_rate": 0.095238,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 30.0,
+      "true_candidates": 84,
+      "true_matches": 8
+    },
+    {
+      "correct_vessel_matches": 12,
+      "correct_vessel_rate": 0.142857,
+      "distance_tolerance_km": 5.0,
+      "false_match_rate": 0.222222,
+      "false_matches": 4,
+      "match_rate": 0.142857,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 60.0,
+      "true_candidates": 84,
+      "true_matches": 12
+    },
+    {
+      "correct_vessel_matches": 20,
+      "correct_vessel_rate": 0.238095,
+      "distance_tolerance_km": 5.0,
+      "false_match_rate": 0.333333,
+      "false_matches": 6,
+      "match_rate": 0.238095,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 120.0,
+      "true_candidates": 84,
+      "true_matches": 20
+    },
+    {
+      "correct_vessel_matches": 12,
+      "correct_vessel_rate": 0.142857,
+      "distance_tolerance_km": 10.0,
+      "false_match_rate": 0.166667,
+      "false_matches": 3,
+      "match_rate": 0.142857,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 30.0,
+      "true_candidates": 84,
+      "true_matches": 12
+    },
+    {
+      "correct_vessel_matches": 18,
+      "correct_vessel_rate": 0.214286,
+      "distance_tolerance_km": 10.0,
+      "false_match_rate": 0.333333,
+      "false_matches": 6,
+      "match_rate": 0.214286,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 60.0,
+      "true_candidates": 84,
+      "true_matches": 18
+    },
+    {
+      "correct_vessel_matches": 30,
+      "correct_vessel_rate": 0.357143,
+      "distance_tolerance_km": 10.0,
+      "false_match_rate": 0.5,
+      "false_matches": 9,
+      "match_rate": 0.357143,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 120.0,
+      "true_candidates": 84,
+      "true_matches": 30
+    },
+    {
+      "correct_vessel_matches": 20,
+      "correct_vessel_rate": 0.238095,
+      "distance_tolerance_km": 15.0,
+      "false_match_rate": 0.222222,
+      "false_matches": 4,
+      "match_rate": 0.238095,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 30.0,
+      "true_candidates": 84,
+      "true_matches": 20
+    },
+    {
+      "correct_vessel_matches": 30,
+      "correct_vessel_rate": 0.357143,
+      "distance_tolerance_km": 15.0,
+      "false_match_rate": 0.444444,
+      "false_matches": 8,
+      "match_rate": 0.357143,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 60.0,
+      "true_candidates": 84,
+      "true_matches": 30
+    },
+    {
+      "correct_vessel_matches": 50,
+      "correct_vessel_rate": 0.595238,
+      "distance_tolerance_km": 15.0,
+      "false_match_rate": 0.666667,
+      "false_matches": 12,
+      "match_rate": 0.595238,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 120.0,
+      "true_candidates": 84,
+      "true_matches": 50
+    },
+    {
+      "correct_vessel_matches": 24,
+      "correct_vessel_rate": 0.285714,
+      "distance_tolerance_km": 25.0,
+      "false_match_rate": 0.277778,
+      "false_matches": 5,
+      "match_rate": 0.285714,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 30.0,
+      "true_candidates": 84,
+      "true_matches": 24
+    },
+    {
+      "correct_vessel_matches": 36,
+      "correct_vessel_rate": 0.428571,
+      "distance_tolerance_km": 25.0,
+      "false_match_rate": 0.555556,
+      "false_matches": 10,
+      "match_rate": 0.428571,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 60.0,
+      "true_candidates": 84,
+      "true_matches": 36
+    },
+    {
+      "correct_vessel_matches": 60,
+      "correct_vessel_rate": 0.714286,
+      "distance_tolerance_km": 25.0,
+      "false_match_rate": 0.833333,
+      "false_matches": 15,
+      "match_rate": 0.714286,
+      "negative_candidates": 18,
+      "time_tolerance_minutes": 120.0,
+      "true_candidates": 84,
+      "true_matches": 60
+    }
+  ],
+  "scenario": {
+    "ais_records": 102,
+    "ais_representation": "One timestamped AIS observation per synthetic vessel track cell, which is the record shape consumed by the backend correlation loop.",
+    "design": "Isolated positive cells (one intended AIS observation each) and isolated negative cells (a decoy AIS observation plus a SAR candidate declared not to be that vessel). True match rate measures the gate; false match rate measures how often clutter/other contacts inside the gate are labelled consistent.",
+    "distance_tolerances_km": [
+      5.0,
+      10.0,
+      15.0,
+      25.0
+    ],
+    "negative_controls": 18,
+    "negative_distance_offsets_km": [
+      2.0,
+      4.8,
+      9.0,
+      13.0,
+      19.0,
+      26.0
+    ],
+    "negative_time_offsets_minutes": [
+      25,
+      60,
+      90
+    ],
+    "time_tolerances_minutes": [
+      30.0,
+      60.0,
+      120.0
+    ],
+    "true_distance_offsets_km": [
+      1.5,
+      4.0,
+      7.0,
+      11.0,
+      14.0,
+      20.0,
+      30.0
+    ],
+    "true_pairs": 84,
+    "true_time_offsets_minutes": [
+      0,
+      15,
+      45,
+      90,
+      110,
+      180
+    ]
+  },
+  "seed": 20261212,
+  "source_function": "src/backend/correlation_service.py::run_backend_correlation"
+}
